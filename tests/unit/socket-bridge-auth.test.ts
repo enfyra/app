@@ -73,6 +73,45 @@ describe("socket bridge auth", () => {
     ).resolves.toEqual({ ok: false });
   });
 
+  it("accepts a valid server-resolved bearer token even when the inbound cookie is expired", async () => {
+    const expiredAccess = tokenWithExp(Math.floor(Date.now() / 1000) - 3600);
+    const freshAccess = tokenWithExp(Math.floor(Date.now() / 1000) + 900);
+    const req = {
+      headers: {
+        cookie: `accessToken=${expiredAccess}; refreshToken=valid-refresh`,
+      },
+    };
+
+    await expect(
+      resolveSocketBridgeAuth(req as any, {
+        resolvedAuthorization: `Bearer ${freshAccess}`,
+      })
+    ).resolves.toEqual({
+      ok: true,
+      upstreamHeaders: {
+        "x-enfyra-client-context": expect.any(String),
+        authorization: `Bearer ${freshAccess}`,
+        cookie: req.headers.cookie,
+        "x-forwarded-for": "unknown",
+      },
+    });
+  });
+
+  it("rejects an expired server-resolved bearer token when the inbound cookie is also expired", async () => {
+    const expiredAccess = tokenWithExp(Math.floor(Date.now() / 1000) - 3600);
+    const req = {
+      headers: {
+        cookie: `accessToken=${expiredAccess}; refreshToken=valid-refresh`,
+      },
+    };
+
+    await expect(
+      resolveSocketBridgeAuth(req as any, {
+        resolvedAuthorization: `Bearer ${expiredAccess}`,
+      })
+    ).resolves.toEqual({ ok: false });
+  });
+
   it("recognizes namespace authentication failures from message or error code", () => {
     expect(
       classifyUpstreamSocketIoPacket(

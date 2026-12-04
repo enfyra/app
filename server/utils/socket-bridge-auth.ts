@@ -38,8 +38,13 @@ function buildUpstreamHeaders(
   return upstreamHeaders;
 }
 
+type ResolveSocketBridgeAuthOptions = {
+  resolvedAuthorization?: string | undefined;
+};
+
 export async function resolveSocketBridgeAuth(
   req: IncomingMessage,
+  options?: ResolveSocketBridgeAuthOptions,
 ): Promise<
   { ok: true; upstreamHeaders: Record<string, string> } | { ok: false }
 > {
@@ -59,6 +64,22 @@ export async function resolveSocketBridgeAuth(
       ok: true,
       upstreamHeaders: buildUpstreamHeaders(req, { authorization: authHeader }),
     };
+  }
+
+  const resolvedAuthorization = options?.resolvedAuthorization;
+  if (
+    typeof resolvedAuthorization === 'string' &&
+    resolvedAuthorization.startsWith('Bearer ')
+  ) {
+    const resolvedToken = resolvedAuthorization.slice('Bearer '.length);
+    if (!isAccessTokenExpired(resolvedToken)) {
+      return {
+        ok: true,
+        upstreamHeaders: buildUpstreamHeaders(req, {
+          authorization: resolvedAuthorization,
+        }),
+      };
+    }
   }
 
   const cookies = parseCookieHeader(req.headers?.cookie);
