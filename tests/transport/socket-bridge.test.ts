@@ -34,6 +34,25 @@ async function createBridge() {
   return url;
 }
 
+async function createAuthBridge() {
+  vi.resetModules();
+  vi.stubGlobal('useRuntimeConfig', () => config);
+  const [{ default: authHandler }, { default: socketHandler }] = await Promise.all([
+    import('../../server/middleware/enfyra-auth'),
+    import('../../server/middleware/socket-bridge'),
+  ]);
+  const app = createApp().use(authHandler).use(socketHandler);
+  const url = await listen(createServer(toNodeListener(app)));
+  await fetch(url);
+  return url;
+}
+
+function tokenWithExp(exp: number) {
+  const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ exp })).toString('base64url');
+  return `${header}.${payload}.`;
+}
+
 function connect(url: string, namespace: string, headers: Record<string, string> = {}) {
   const socket = io(`${url}${namespace}`, {
     path: '/ws/socket.io', forceNew: true, extraHeaders: headers,
@@ -47,6 +66,7 @@ function connect(url: string, namespace: string, headers: Record<string, string>
 afterEach(async () => {
   cors.loaded = true;
   cors.origins = [];
+  vi.unstubAllGlobals();
   for (const client of clients.splice(0)) client.disconnect();
   for (const engine of engines.splice(0)) engine.close();
   await Promise.all(servers.splice(0).map(server => new Promise<void>(resolve => {
@@ -161,5 +181,185 @@ describe('socket bridge real transport', () => {
       '0/chat,{"marker":"original-auth"}',
       '0/chat,{"marker":"original-auth"}',
     ]);
+  });
+
+  it('uses the refreshed bearer token from enfyra-auth on polling handshake, sets cookies, upgrades cleanly, and does not rotate on in-session polling', async () => {
+    const expiredAccess = tokenWithExp(Math.floor(Date.now() / 1000) - 120);
+    const freshAccess = tokenWithExp(Math.floor(Date.now() / 1000) + 900);
+    const rotatedRefresh = tokenWithExp(Math.floor(Date.now() / 1000) + 86400);
+    let refreshCalls = 0;
+    let upstreamAuthHeader: string | undefined;
+
+    const upstreamHttp = createServer((req, res) => {
+      if (req.url === '/auth/refresh-token' && req.method === 'POST') {
+        refreshCalls++;
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          accessToken: freshAccess,
+          refreshToken: rotatedRefresh,
+          expTime: Date.now() + 900_000,
+        }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    const upstream = new EngineServer({ transports: ['websocket'] });
+    engines.push(upstream);
+    upstream.attach(upstreamHttp, { path: '/socket.io' });
+    config.public.apiUrl = await listen(upstreamHttp);
+    upstream.on('connection', socket => {
+      upstreamAuthHeader = socket.request.headers.authorization;
+      socket.on('message', data => {
+        if (String(data).startsWith('0/enfyra-admin,')) {
+          socket.send(`0/enfyra-admin,${JSON.stringify({ sid: socket.id })}`);
+        }
+      });
+    });
+
+    const url = await createAuthBridge();
+    const cookieHeader = `accessToken=${expiredAccess}; refreshToken=valid-refresh-1`;
+
+    // Verify the initial polling handshake itself returns Set-Cookie and skips refresh on follow-up ?sid= requests
+    const handshakeRes = await fetch(`${url}/ws/socket.io/?EIO=4&transport=polling`, {
+      headers: { origin: url, cookie: cookieHeader },
+    });
+    expect(handshakeRes.status).toBe(200);
+    const setCookies = handshakeRes.headers.getSetCookie();
+    expect(setCookies.some(c => c.startsWith(`accessToken=${freshAccess}`))).toBe(true);
+    expect(setCookies.some(c => c.startsWith(`refreshToken=${rotatedRefresh}`))).toBe(true);
+    const handshakeBody = await handshakeRes.text();
+    const sid = JSON.parse(handshakeBody.slice(1)).sid as string;
+    expect(refreshCalls).toBe(1);
+
+    // An in-session polling request carrying an expired accessToken + different refreshToken must NOT rotate tokens
+    const pollPost = await fetch(`${url}/ws/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
+      method: 'POST',
+      headers: { origin: url, cookie: `accessToken=${expiredAccess}; refreshToken=unused-in-session-refresh` },
+      body: '40/ws/enfyra-admin,',
+    });
+    expect(pollPost.status).toBe(200);
+    await pollPost.text();
+    expect(refreshCalls).toBe(1);
+
+    // Full Socket.IO client reconnect with expired accessToken cookie connects and upgrades to websocket
+    const client = connect(url, '/ws/enfyra-admin', {
+      origin: url,
+      cookie: `accessToken=${expiredAccess}; refreshToken=valid-refresh-2`,
+    });
+    const errors: string[] = [];
+    let connected = 0;
+    client.on('connect_error', err => errors.push(err.message));
+    client.on('connect', () => connected++);
+    await vi.waitFor(() => expect(connected).toBe(1), { timeout: 3000 });
+    await vi.waitFor(() => expect(client.io.engine.transport.name).toBe('websocket'), { timeout: 3000 });
+    expect(errors).toEqual([]);
+    expect(upstreamAuthHeader).toBe(`Bearer ${freshAccess}`);
+  });
+
+  it('returns 503 instead of ENFYRA_AUTH_REQUIRED when token refresh hits a transient 5xx, allowing reconnect once recovered', async () => {
+    const expiredAccess = tokenWithExp(Math.floor(Date.now() / 1000) - 120);
+    const freshAccess = tokenWithExp(Math.floor(Date.now() / 1000) + 900);
+    const rotatedRefresh = tokenWithExp(Math.floor(Date.now() / 1000) + 86400);
+    let failRefresh = true;
+
+    const upstreamHttp = createServer((req, res) => {
+      if (req.url === '/auth/refresh-token' && req.method === 'POST') {
+        if (failRefresh) {
+          failRefresh = false;
+          res.writeHead(502, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ message: 'Bad Gateway' }));
+          return;
+        }
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({
+          accessToken: freshAccess,
+          refreshToken: rotatedRefresh,
+          expTime: Date.now() + 900_000,
+        }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    const upstream = new EngineServer({ transports: ['websocket'] });
+    engines.push(upstream);
+    upstream.attach(upstreamHttp, { path: '/socket.io' });
+    config.public.apiUrl = await listen(upstreamHttp);
+    upstream.on('connection', socket => {
+      socket.on('message', data => {
+        if (String(data).startsWith('0/enfyra-admin,')) {
+          socket.send(`0/enfyra-admin,${JSON.stringify({ sid: socket.id })}`);
+        }
+      });
+    });
+
+    const url = await createAuthBridge();
+    const client = connect(url, '/ws/enfyra-admin', {
+      origin: url,
+      cookie: `accessToken=${expiredAccess}; refreshToken=valid-refresh-transient`,
+    });
+    const errors: string[] = [];
+    let connected = 0;
+    client.on('connect_error', err => errors.push(err.message));
+    client.on('connect', () => connected++);
+    await vi.waitFor(() => expect(connected).toBe(1), { timeout: 4000 });
+    expect(errors).not.toContain(ENFYRA_SOCKET_AUTH_ERROR);
+  });
+
+  it('does not rotate refresh tokens on disallowed cross-origin /ws/socket.io polling handshakes', async () => {
+    cors.origins = ['https://client.example.test'];
+    const expiredAccess = tokenWithExp(Math.floor(Date.now() / 1000) - 120);
+    let refreshCalls = 0;
+    const upstreamHttp = createServer((req, res) => {
+      if (req.url === '/auth/refresh-token') refreshCalls++;
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ accessToken: 'x', refreshToken: 'y', expTime: Date.now() + 900_000 }));
+    });
+    config.public.apiUrl = await listen(upstreamHttp);
+    const url = await createAuthBridge();
+    const res = await fetch(`${url}/ws/socket.io/?EIO=4&transport=polling`, {
+      headers: {
+        origin: 'https://evil.example.test',
+        cookie: `accessToken=${expiredAccess}; refreshToken=victim-refresh`,
+      },
+    });
+    expect(res.status).toBe(403);
+    await res.text();
+    expect(refreshCalls).toBe(0);
+  });
+
+  it('clears cookies and reports ENFYRA_AUTH_REQUIRED when refresh confirms an invalid session', async () => {
+    const expiredAccess = tokenWithExp(Math.floor(Date.now() / 1000) - 120);
+    const upstreamHttp = createServer((req, res) => {
+      if (req.url === '/auth/refresh-token' && req.method === 'POST') {
+        res.writeHead(401, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ message: 'Refresh token revoked' }));
+        return;
+      }
+      res.writeHead(404).end();
+    });
+    config.public.apiUrl = await listen(upstreamHttp);
+
+    const url = await createAuthBridge();
+    const handshakeRes = await fetch(`${url}/ws/socket.io/?EIO=4&transport=polling`, {
+      headers: {
+        origin: url,
+        cookie: `accessToken=${expiredAccess}; refreshToken=revoked-refresh`,
+      },
+    });
+    expect(handshakeRes.status).toBe(200);
+    const setCookies = handshakeRes.headers.getSetCookie();
+    expect(setCookies.some(c => c.startsWith('accessToken=;') || c.includes('Max-Age=0'))).toBe(true);
+    await handshakeRes.text();
+
+    const client = connect(url, '/ws/enfyra-admin', {
+      origin: url,
+      cookie: `accessToken=${expiredAccess}; refreshToken=revoked-refresh-2`,
+    });
+    const errors: string[] = [];
+    let retries = 0;
+    client.on('connect_error', err => errors.push(err.message));
+    client.io.on('reconnect_attempt', () => retries++);
+    await vi.waitFor(() => expect(errors).toEqual([ENFYRA_SOCKET_AUTH_ERROR]), { timeout: 3000 });
+    expect(retries).toBe(0);
   });
 });

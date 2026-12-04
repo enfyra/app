@@ -1,6 +1,6 @@
 import type { IncomingMessage } from 'node:http';
 import { isSameAppOrigin } from '~/utils/enfyra/server/requestOrigin';
-import { defineEventHandler } from 'h3';
+import { createError, defineEventHandler, setHeader, setResponseStatus } from 'h3';
 import { useRuntimeConfig } from 'nitropack/runtime/internal/config';
 import { Server as EngineServer } from 'engine.io';
 import { PacketType } from 'socket.io-parser';
@@ -25,6 +25,7 @@ import {
 
 let engine: EngineServer | null = null;
 const BRIDGE_ENGINE_PATH = '/ws/socket.io/';
+const resolvedRequestAuth = new WeakMap<IncomingMessage, string>();
 
 function getWsUrl() {
   const api = String(useRuntimeConfig().public.apiUrl ?? '').replace(
@@ -267,11 +268,15 @@ function initEngine(httpServer: ReturnType<typeof import('net').createServer>) {
       pendingBrowser.clear();
     });
 
+    const req = browserSocket.request as IncomingMessage;
+    const resolvedAuthorization = resolvedRequestAuth.get(req);
+    resolvedRequestAuth.delete(req);
+
     void (async () => {
       try {
-        const auth = await resolveSocketBridgeAuth(
-          browserSocket.request as IncomingMessage,
-        );
+        const auth = await resolveSocketBridgeAuth(req, {
+          resolvedAuthorization,
+        });
         if (browserClosed) return;
         if (!auth.ok) {
           relay = (data) => {
@@ -305,6 +310,19 @@ export default defineEventHandler((event) => {
   }
 
   if (engine && isBridgeEngineRequest(event.node.req.url || '')) {
+    if (event.context.socketAuthRefreshTransientFailure) {
+      setHeader(event, 'Cache-Control', 'no-store');
+      setResponseStatus(event, 503);
+      return createError({
+        statusCode: 503,
+        statusMessage: 'Service Unavailable',
+        message: 'Authentication service temporarily unavailable',
+      });
+    }
+    const resolvedAuth = event.context.proxyHeaders?.authorization;
+    if (typeof resolvedAuth === 'string' && resolvedAuth.startsWith('Bearer ')) {
+      resolvedRequestAuth.set(event.node.req, resolvedAuth);
+    }
     event.node.req.on('error', ignoreBridgeIoError);
     event.node.res.on('error', ignoreBridgeIoError);
     try {
