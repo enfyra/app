@@ -6,6 +6,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 import { buildForwardedHeaders } from "./forwardedHeaders";
 import { isSameAppOrigin } from "./requestOrigin";
 import { beginProxyDelivery, deliveryHopHeader } from "./proxyDelivery";
+import { invalidateBackendReadiness } from "../../../../server/utils/backend-readiness";
 
 const CORS_RESPONSE_HEADERS = [
   "access-control-allow-origin",
@@ -136,6 +137,9 @@ export async function proxyToAPI(event: H3Event, customPath?: string) {
       },
     });
   } catch (error) {
+    if (delivery.snapshot.upstreamStatusCode === undefined && !controller.signal.aborted && !event.node.res.destroyed) {
+      invalidateBackendReadiness();
+    }
     delivery.failure('upstream', delivery.snapshot.upstreamStatusCode === undefined ? 'headers' : 'body', 'proxy_error', error);
     if (controller.signal.aborted || event.node.res.destroyed) return;
     throw error;

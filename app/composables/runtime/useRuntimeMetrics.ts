@@ -88,7 +88,9 @@ export function useRuntimeMetrics() {
   );
   const activeTab = ref((route.query.tab as string) || 'overview');
   const nowMs = ref(Date.now());
+  const nowSec = ref(Math.floor(nowMs.value / 1000));
   let clockTimer: ReturnType<typeof setInterval> | null = null;
+  let redisKeyChangeTimer: ReturnType<typeof setTimeout> | null = null;
   let stopPermissionWatch: (() => void) | undefined;
   let stopRuntimeSubscription: (() => void) | undefined;
   if (!BASE_TAB_ITEMS.some((tab) => tab.value === activeTab.value)) {
@@ -109,7 +111,10 @@ export function useRuntimeMetrics() {
       }
     }, { immediate: true, flush: 'sync' });
     clockTimer = setInterval(() => {
-      nowMs.value = Date.now();
+      const now = Date.now();
+      nowMs.value = now;
+      const sec = Math.floor(now / 1000);
+      if (sec !== nowSec.value) nowSec.value = sec;
     }, 250);
   });
 
@@ -121,6 +126,10 @@ export function useRuntimeMetrics() {
     if (clockTimer) {
       clearInterval(clockTimer);
       clockTimer = null;
+    }
+    if (redisKeyChangeTimer) {
+      clearTimeout(redisKeyChangeTimer);
+      redisKeyChangeTimer = null;
     }
   });
 
@@ -163,13 +172,13 @@ export function useRuntimeMetrics() {
 
   const lastUpdatedLabel = computed(() => {
     if (!runtimeMetricsUpdatedAt.value) return 'Waiting';
-    const seconds = Math.max(0, Math.round((nowMs.value - runtimeMetricsUpdatedAt.value) / 1000));
+    const seconds = Math.max(0, Math.round((nowSec.value * 1000 - runtimeMetricsUpdatedAt.value) / 1000));
     return seconds === 0 ? 'Live' : `${seconds}s ago`;
   });
 
   const lastUpdatedAgeSec = computed(() => {
     if (!runtimeMetricsUpdatedAt.value) return Infinity;
-    return Math.max(0, Math.round((nowMs.value - runtimeMetricsUpdatedAt.value) / 1000));
+    return Math.max(0, Math.round((nowSec.value * 1000 - runtimeMetricsUpdatedAt.value) / 1000));
   });
 
   const sampleIntervalMs = computed(() => RUNTIME_METRICS_POLL_INTERVAL_MS);
@@ -244,6 +253,7 @@ export function useRuntimeMetrics() {
 
   const appClusterStats = computed(() => {
     const staleAfterMs = latestAppCluster.value?.ttlMs ?? sampleIntervalMs.value * 5;
+    const nowAtSecondMs = nowSec.value * 1000;
     return {
       enabled: appMetricInstances.value.length > 0,
       activeCount: latestAppCluster.value?.activeCount ?? appMetricInstances.value.length,
@@ -255,11 +265,17 @@ export function useRuntimeMetrics() {
           id: item.instanceId,
           lastSeenAt: item.sampledAt,
           ageMs: Number.isFinite(sampledAtMs)
-            ? Math.max(0, nowMs.value - sampledAtMs)
+            ? Math.max(0, nowAtSecondMs - sampledAtMs)
             : staleAfterMs,
         };
       }),
     };
+  });
+
+  const isClusterStale = computed(() => {
+    const cluster = appClusterStats.value;
+    if (!cluster.enabled) return false;
+    return cluster.instances.some((item) => item.ageMs > cluster.staleAfterMs * 0.75);
   });
 
   const requestRows = computed(() => {
@@ -435,7 +451,13 @@ export function useRuntimeMetrics() {
     } else if (change.detail && change.key === redisSelectedKey.value) {
       redisSelectedDetail.value = change.detail;
     }
-    void scanRedisKeys({ reset: true });
+    if (redisKeyChangeTimer) clearTimeout(redisKeyChangeTimer);
+    redisKeyChangeTimer = setTimeout(() => {
+      redisKeyChangeTimer = null;
+      if (activeTab.value === 'redis') {
+        void scanRedisKeys({ reset: true });
+      }
+    }, 150);
   });
 
   function updatedSeverity(): RuntimeSeverity {
@@ -445,12 +467,7 @@ export function useRuntimeMetrics() {
   }
 
   function clusterSeverity(): RuntimeSeverity {
-    const cluster = appClusterStats.value;
-    if (!cluster.enabled) return 'ok';
-    if (cluster.instances.some((item) => item.ageMs > cluster.staleAfterMs * 0.75)) {
-      return 'warning';
-    }
-    return 'ok';
+    return isClusterStale.value ? 'warning' : 'ok';
   }
 
   function requestTabSeverity(): RuntimeSeverity {

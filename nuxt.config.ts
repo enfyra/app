@@ -5,7 +5,7 @@ import normalizeViteResolveAlias from './modules/normalize-vite-resolve-alias'
 export default defineNuxtConfig({
   srcDir: 'app',
   compatibilityDate: "2025-05-15",
-  devtools: { enabled: true },
+  devtools: { enabled: process.env.NUXT_DEVTOOLS === "true" },
   sourcemap: {
     client: false,
     server: false,
@@ -17,7 +17,6 @@ export default defineNuxtConfig({
     "@nuxt/icon",
     "@nuxt/ui",
     "@nuxtjs/color-mode",
-    "nuxt-codemirror",
     "@tailwindcss/vite",
     normalizeViteResolveAlias,
   ],
@@ -131,12 +130,8 @@ export default defineNuxtConfig({
         '@codemirror/state',
       ],
       include: [
-        '@vue/devtools-core',
-        '@vue/devtools-kit',
         'socket.io-client',
-        'json5',
         '@internationalized/date',
-        'typescript',
         '@tanstack/vue-table',
         '@vue-flow/core',
         '@vue-flow/controls',
@@ -184,7 +179,7 @@ export default defineNuxtConfig({
   },
   routeRules: {
     '/api/packages/**': {
-      swr: 86400,
+      cache: false,
     },
     '/ws/socket.io/**': {
       ssr: false,

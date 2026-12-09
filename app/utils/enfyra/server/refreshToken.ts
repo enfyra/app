@@ -18,6 +18,8 @@ interface RefreshTokenResponse {
 
 const REFRESH_REUSE_WINDOW_MS = 30_000;
 const ACCESS_TOKEN_REFRESH_LEEWAY_MS = 30_000;
+const REFRESH_FETCH_TIMEOUT_MS = 10_000;
+const MAX_REFRESH_RESULTS = 1_000;
 const refreshRequests = new Map<string, Promise<RefreshTokenResponse>>();
 const refreshResults = new Map<
   string,
@@ -62,10 +64,12 @@ export function shouldRefreshAccessToken(accessToken: string): boolean {
 export function validateTokens(event: H3Event): TokenValidationResult {
   const accessToken = getCookie(event, ACCESS_TOKEN_KEY);
   const refreshToken = getCookie(event, REFRESH_TOKEN_KEY);
+  const accessNeedsRefresh = !accessToken || shouldRefreshAccessToken(accessToken);
 
-  if (accessToken && !shouldRefreshAccessToken(accessToken)) {
+  if (accessToken && !accessNeedsRefresh) {
     return { accessToken, needsRefresh: false };
-  } else if (refreshToken && (!accessToken || shouldRefreshAccessToken(accessToken))) {
+  }
+  if (refreshToken && accessNeedsRefresh) {
     return { accessToken: null, needsRefresh: true };
   }
 
@@ -96,21 +100,29 @@ export async function refreshAccessToken(
           method: "POST",
           body: { refreshToken },
           headers: buildForwardedHeaders(event.node.req),
+          timeout: REFRESH_FETCH_TIMEOUT_MS,
         }
       );
       refreshRequests.set(refreshToken, refreshRequest);
       refreshRequest
         .then((response) => {
+          if (refreshResults.size >= MAX_REFRESH_RESULTS) {
+            const oldestKey = refreshResults.keys().next().value;
+            if (oldestKey !== undefined) refreshResults.delete(oldestKey);
+          }
           refreshResults.set(refreshToken, {
             expiresAt: Date.now() + REFRESH_REUSE_WINDOW_MS,
             response,
           });
-          setTimeout(() => {
+          const timer = setTimeout(() => {
             const cached = refreshResults.get(refreshToken);
             if (cached && cached.response === response) {
               refreshResults.delete(refreshToken);
             }
           }, REFRESH_REUSE_WINDOW_MS);
+          if (typeof timer === "object" && timer !== null && "unref" in timer) {
+            timer.unref();
+          }
         })
         .catch(() => {
           refreshResults.delete(refreshToken);

@@ -3,7 +3,7 @@ import type { BackendReadinessGate, BackendReadinessOptions } from '../types/bac
 
 export function createBackendReadinessGate(
   probe: (signal: AbortSignal) => Promise<boolean>,
-  { timeoutMs = 30_000, intervalMs = 500, readyTtlMs = 1_000 }: BackendReadinessOptions = {},
+  { timeoutMs = 30_000, intervalMs = 500, readyTtlMs = 5_000 }: BackendReadinessOptions = {},
 ): BackendReadinessGate {
   let readyUntil = 0;
   let flight: { controller: AbortController; promise: Promise<void>; waiters: number } | undefined;
@@ -54,6 +54,9 @@ export function createBackendReadinessGate(
         current.promise.then(() => finish(), finish);
         if (signal?.aborted) abort();
       });
+    },
+    invalidate() {
+      readyUntil = 0;
     },
   };
 }

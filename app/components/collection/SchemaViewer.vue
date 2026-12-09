@@ -42,6 +42,7 @@
 </template>
 
 <script setup lang="ts">
+import "~/assets/css/vue-json-pretty.css";
 import VueJsonPretty from "vue-json-pretty";
 import { useClipboard } from '@vueuse/core';
 import "vue-json-pretty/lib/styles.css";

@@ -58,7 +58,11 @@ export function createCorsOriginProxyHandler({ method, path }: ProxyOptions) {
     const cookie = getRequestHeader(event, 'cookie');
     if (cookie) headers['cookie'] = cookie;
 
-    const init: RequestInit = { method, headers };
+    const init: RequestInit = {
+      method,
+      headers,
+      signal: AbortSignal.timeout(15_000),
+    };
     if (method !== 'DELETE') {
       const body = await readBody(event).catch(() => undefined);
       if (body !== undefined) init.body = JSON.stringify(body);

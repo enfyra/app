@@ -18,5 +18,6 @@ export default defineEventHandler(async (event) => {
     return "";
   }
 
+  event.context.corsOrigin = { allowed: true, corsOrigin: "*" };
   return proxyToAPI(event);
 });

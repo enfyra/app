@@ -1,5 +1,6 @@
-import { defineEventHandler, getQuery, createError } from "h3";
+import { createError, defineEventHandler, getQuery } from "h3";
 import { $fetch } from "ofetch";
+import { requireBridgeAuth } from "../utils/bridge-auth";
 
 interface NpmPackage {
   package: {
@@ -40,23 +41,73 @@ interface NpmSearchResponse {
   time: string;
 }
 
-export default defineEventHandler(async (event) => {
-  const query = getQuery(event);
-  const searchTerm = query.q as string;
+interface CachedNpmSearchResult {
+  payload: {
+    success: true;
+    data: Array<{
+      name: string;
+      version: string;
+      description: string;
+      keywords: string[];
+      author: string;
+      date: string | undefined;
+      score: number;
+      popularity: number;
+      quality: number;
+      maintenance: number;
+      searchScore: number;
+      links: {
+        npm: string;
+        homepage: string | undefined;
+        repository: string | undefined;
+      };
+    }>;
+    total: number;
+  };
+  expiresAt: number;
+}
 
-  if (!searchTerm || searchTerm.length < 2) {
+const NPM_SEARCH_TIMEOUT_MS = 10_000;
+const NPM_SEARCH_CACHE_TTL_MS = 60_000;
+const NPM_SEARCH_CACHE_MAX_ENTRIES = 100;
+const MAX_SEARCH_TERM_LENGTH = 100;
+
+const searchCache = new Map<string, CachedNpmSearchResult>();
+
+export function clearNpmSearchCache(): void {
+  searchCache.clear();
+}
+
+export default defineEventHandler(async (event) => {
+  await requireBridgeAuth(event);
+
+  const query = getQuery(event);
+  const rawSearchTerm = typeof query.q === "string" ? query.q.trim() : "";
+
+  if (rawSearchTerm.length < 2 || rawSearchTerm.length > MAX_SEARCH_TERM_LENGTH) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Search term must be at least 2 characters",
+      statusMessage: "Search term must be between 2 and 100 characters",
     });
   }
 
+  const cacheKey = rawSearchTerm.toLowerCase();
+  const now = Date.now();
+  const cached = searchCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    searchCache.delete(cacheKey);
+    searchCache.set(cacheKey, cached);
+    return cached.payload;
+  }
+  if (cached) searchCache.delete(cacheKey);
+
   try {
     const response = await $fetch<NpmSearchResponse>(
-      `https://registry.npmjs.org/-/v1/search`,
+      "https://registry.npmjs.org/-/v1/search",
       {
+        timeout: NPM_SEARCH_TIMEOUT_MS,
         query: {
-          text: searchTerm,
+          text: rawSearchTerm,
           size: 10,
           quality: 0.5,
           popularity: 0.8,
@@ -65,7 +116,7 @@ export default defineEventHandler(async (event) => {
       }
     );
 
-    const packages = response.objects.map((obj) => ({
+    const packages = (response.objects || []).map((obj) => ({
       name: obj.package.name,
       version: obj.package.version,
       description: obj.package.description || "",
@@ -90,16 +141,27 @@ export default defineEventHandler(async (event) => {
       return scoreB - scoreA;
     });
 
-    return {
+    const payload: CachedNpmSearchResult["payload"] = {
       success: true,
       data: packages,
       total: response.total,
     };
-  } catch (error: any) {
+
+    if (searchCache.size >= NPM_SEARCH_CACHE_MAX_ENTRIES) {
+      const oldestKey = searchCache.keys().next().value;
+      if (oldestKey !== undefined) searchCache.delete(oldestKey);
+    }
+    searchCache.set(cacheKey, {
+      payload,
+      expiresAt: Date.now() + NPM_SEARCH_CACHE_TTL_MS,
+    });
+
+    return payload;
+  } catch (error: unknown) {
     console.error("NPM search error:", error);
     throw createError({
-      statusCode: 500,
-      statusMessage: error.message || "Failed to search NPM packages",
+      statusCode: 502,
+      statusMessage: "Failed to search NPM packages",
     });
   }
 });

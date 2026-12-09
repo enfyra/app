@@ -1,6 +1,7 @@
 import { io, type Socket } from 'socket.io-client';
 
 import { ENFYRA_SOCKET_AUTH_ERROR } from '~/constants/enfyra';
+import { invalidatePackageVersionCache } from '~/composables/dynamic/packages';
 import type {
   RedisAdminKeyFilter,
   RedisAdminKeyDetail,
@@ -92,14 +93,24 @@ function clearReloadTimers() {
   }
 }
 
+function stopStaleReloadPruner() {
+  if (staleReloadInterval) {
+    clearInterval(staleReloadInterval);
+    staleReloadInterval = null;
+  }
+}
+
 function pruneStaleReloads() {
   const now = Date.now();
   const before = activeReloads.value.length;
   activeReloads.value = activeReloads.value.filter(
     (reload) => now - reload.startedAt < RELOAD_STALE_MS,
   );
-  if (before > 0 && activeReloads.value.length === 0) {
-    startDoneCountdown();
+  if (activeReloads.value.length === 0) {
+    stopStaleReloadPruner();
+    if (before > 0) {
+      startDoneCountdown();
+    }
   }
 }
 
@@ -113,10 +124,14 @@ export function dismissReloadBanner() {
   reloadDoneCountdown.value = 0;
   reloadFailureMessage.value = null;
   clearReloadTimers();
+  stopStaleReloadPruner();
 }
 
 export function markReloadFailed(key: string) {
   activeReloads.value = activeReloads.value.filter((reload) => reload.key !== key);
+  if (activeReloads.value.length === 0) {
+    stopStaleReloadPruner();
+  }
   reloadDoneCountdown.value = 0;
   clearReloadTimers();
   reloadFailureMessage.value =
@@ -142,16 +157,14 @@ function startDoneCountdown() {
 }
 
 export function useAdminSocket() {
-  const notify = useNotify();
-  const schema = useSchema();
-  const tableCatalog = useTableCatalog();
-  const routes = useRoutes();
-  const menuApi = useMenuApi();
-  const dynamicComponent = useDynamicComponent();
-  const { loadGlobalExtensions } = useGlobalExtensions();
-
   if (!socket) {
-    ensureStaleReloadPruner();
+    const notify = useNotify();
+    const schema = useSchema();
+    const tableCatalog = useTableCatalog();
+    const routes = useRoutes();
+    const menuApi = useMenuApi();
+    const dynamicComponent = useDynamicComponent();
+    const { loadGlobalExtensions } = useGlobalExtensions();
 
     socket = io('/ws/enfyra-admin', {
       path: '/ws/socket.io',
@@ -181,18 +194,6 @@ export function useAdminSocket() {
       console.error('Connection error:', err);
     });
 
-    socket.on('disconnect', (_reason: string) => {
-      if (!shouldToastConnection()) return;
-    });
-
-    socket.io.on('reconnect', () => {
-      if (!shouldToastConnection()) return;
-    });
-
-    socket.io.on('reconnect_failed', () => {
-      if (!shouldToastConnection()) return;
-    });
-
     socket.on('$system:reload', async (data: ReloadPayload) => {
       const flow = data?.flow;
       if (!flow) return;
@@ -213,6 +214,7 @@ export function useAdminSocket() {
             },
           ];
         }
+        ensureStaleReloadPruner();
         return;
       }
 
@@ -239,20 +241,30 @@ export function useAdminSocket() {
           schema.invalidateSchemas();
           tableCatalog.invalidateTableCatalog();
         }
-        if (needsRoutes) await routes.loadRoutes();
         if (needsStorageConfigs) useGlobalState().invalidateStorageConfigs();
+        if (needsExtensions) {
+          invalidatePackageVersionCache();
+          dynamicComponent.invalidateExtensionCache({ reason: 'updated' });
+        }
+
+        const tasks: Array<Promise<unknown>> = [];
+        if (needsRoutes) tasks.push(routes.loadRoutes());
         if (needsMenus) {
-          await menuApi.fetchMenuDefinitions();
-          await useMenuInit({ reset: true });
+          tasks.push(
+            menuApi.fetchMenuDefinitions().then(() => useMenuInit({ reset: true })),
+          );
         }
         if (needsExtensions) {
-          dynamicComponent.invalidateExtensionCache({ reason: 'updated' });
-          await loadGlobalExtensions({ forceReload: true });
+          tasks.push(loadGlobalExtensions({ forceReload: true }));
+        }
+        if (tasks.length > 0) {
+          await Promise.all(tasks);
         }
 
         activeReloads.value = activeReloads.value.filter((r) => r.key !== key);
 
         if (activeReloads.value.length === 0) {
+          stopStaleReloadPruner();
           startDoneCountdown();
         }
       }

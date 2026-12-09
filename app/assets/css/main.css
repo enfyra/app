@@ -5,11 +5,6 @@
 @import "./theme.css";
 @import "./transitions.css";
 @import "./scrollbars.css";
-@import "./codemirror.css";
-@import "./vue-json-pretty.css";
-@import "./highlight.css";
-@import "./vue-flow.css";
-@import "prosemirror-tables/style/tables.css";
 
 @custom-variant hover {
   @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {

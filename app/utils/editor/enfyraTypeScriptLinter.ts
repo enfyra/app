@@ -2053,6 +2053,116 @@ declare module 'vue' {
 `;
 
 let typescriptModulePromise: Promise<TypeScriptModule> | null = null;
+const ENFYRA_LIB_FILE_NAME = 'enfyra-lib.d.ts';
+let cachedLibSourceFile: import('typescript').SourceFile | null = null;
+const cachedPrograms = new Map<string, import('typescript').Program>();
+
+function getCachedLibSourceFile(ts: TypeScriptModule): import('typescript').SourceFile {
+  cachedLibSourceFile ??= ts.createSourceFile(
+    ENFYRA_LIB_FILE_NAME,
+    libSource,
+    ts.ScriptTarget.ES2022,
+    true,
+  );
+  return cachedLibSourceFile;
+}
+
+function createEnfyraProgram(
+  ts: TypeScriptModule,
+  cacheKey: string,
+  fileName: string,
+  virtualSource: string,
+  compilerOptions: import('typescript').CompilerOptions,
+): import('typescript').Program {
+  const libFile = getCachedLibSourceFile(ts);
+  const scriptKind = fileName.endsWith('.js') ? ts.ScriptKind.JS : ts.ScriptKind.TS;
+  const userSourceFile = ts.createSourceFile(
+    fileName,
+    virtualSource,
+    ts.ScriptTarget.ES2022,
+    true,
+    scriptKind,
+  );
+  const host: import('typescript').CompilerHost = {
+    fileExists: (name) => name === fileName || name === ENFYRA_LIB_FILE_NAME,
+    getCanonicalFileName: (name) => name,
+    getCurrentDirectory: () => '',
+    getDefaultLibFileName: () => ENFYRA_LIB_FILE_NAME,
+    getDirectories: () => [],
+    getNewLine: () => '\n',
+    getSourceFile: (name) => {
+      if (name === fileName) return userSourceFile;
+      if (name === ENFYRA_LIB_FILE_NAME) return libFile;
+      return undefined;
+    },
+    readFile: (name) => {
+      if (name === fileName) return virtualSource;
+      if (name === ENFYRA_LIB_FILE_NAME) return libSource;
+      return undefined;
+    },
+    useCaseSensitiveFileNames: () => true,
+    writeFile: () => {},
+  };
+  const previousProgram = cachedPrograms.get(cacheKey);
+  const program = ts.createProgram(
+    [fileName, ENFYRA_LIB_FILE_NAME],
+    compilerOptions,
+    host,
+    previousProgram,
+  );
+  cachedPrograms.set(cacheKey, program);
+  return program;
+}
+
+function inspectTopLevelReturnsWithAcorn(
+  code: string,
+): { parsed: true; hasAnyReturn: boolean; hasValueReturn: boolean } | { parsed: false; message: string } {
+  let ast: any;
+  try {
+    ast = parse(code, {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      allowReturnOutsideFunction: true,
+      allowAwaitOutsideFunction: true,
+    });
+  } catch (error: any) {
+    return { parsed: false, message: error?.message || 'Syntax error' };
+  }
+
+  let hasAnyReturn = false;
+  let hasValueReturn = false;
+
+  const visit = (node: any): void => {
+    if (!node || typeof node !== 'object') return;
+    const type = node.type;
+    if (
+      type === 'FunctionDeclaration' ||
+      type === 'FunctionExpression' ||
+      type === 'ArrowFunctionExpression' ||
+      type === 'MethodDefinition' ||
+      type === 'StaticBlock'
+    ) {
+      return;
+    }
+    if (type === 'ReturnStatement') {
+      hasAnyReturn = true;
+      if (node.argument) hasValueReturn = true;
+      return;
+    }
+    for (const key of Object.keys(node)) {
+      if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') continue;
+      const child = node[key];
+      if (Array.isArray(child)) {
+        for (const item of child) visit(item);
+      } else if (child && typeof child === 'object' && typeof child.type === 'string') {
+        visit(child);
+      }
+    }
+  };
+
+  visit(ast);
+  return { parsed: true, hasAnyReturn, hasValueReturn };
+}
 
 function findRegularExpressionRanges(source: string): SourceRange[] {
   const maskedSource = source.replace(
@@ -2302,6 +2412,7 @@ function mapTypeScriptDiagnostic(
 }
 
 async function validateThrowAliases(source: string): Promise<Diagnostic[]> {
+  if (!/@THROW\d{3}\b/.test(source)) return [];
   const ts = await loadTypeScript();
   const transformed = transformEnfyraCode(source, 'validation');
   const sourceFile = ts.createSourceFile(
@@ -2405,8 +2516,7 @@ export async function lintEnfyraScript(
   const ts = await loadTypeScript();
   const transformed = transformEnfyraCode(source);
   const fileName = 'enfyra-script.ts';
-  const libName = 'enfyra-lib.d.ts';
-  const prefix = `${libSource}\nasync function __enfyra_runtime__() {\n`;
+  const prefix = 'async function __enfyra_runtime__() {\n';
   const suffix = '\n}\n';
   const virtualSource = `${prefix}${transformed.code}${suffix}`;
   const virtualMap = [
@@ -2427,25 +2537,7 @@ export async function lintEnfyraScript(
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
   };
 
-  const sourceFiles = new Map<string, string>([[fileName, virtualSource]]);
-
-  const host: import('typescript').CompilerHost = {
-    fileExists: (name) => sourceFiles.has(name),
-    getCanonicalFileName: (name) => name,
-    getCurrentDirectory: () => '',
-    getDefaultLibFileName: () => libName,
-    getDirectories: () => [],
-    getNewLine: () => '\n',
-    getSourceFile: (name, languageVersion) => {
-      const text = sourceFiles.get(name);
-      return text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true);
-    },
-    readFile: (name) => sourceFiles.get(name),
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => {},
-  };
-
-  const program = ts.createProgram([fileName], compilerOptions, host);
+  const program = createEnfyraProgram(ts, 'enfyra-script', fileName, virtualSource, compilerOptions);
   const diagnostics = ts.getPreEmitDiagnostics(program, program.getSourceFile(fileName));
 
   return diagnostics
@@ -2472,9 +2564,7 @@ export async function validateEnfyraObjectReturnScript(
   const ts = await loadTypeScript();
   const transformed = transformEnfyraCode(source);
   const fileName = 'enfyra-object-script.ts';
-  const libName = 'enfyra-lib.d.ts';
-  const prefix = `${libSource}
-type __EnfyraPlainObject = { [key: string]: any } & { length?: never };
+  const prefix = `type __EnfyraPlainObject = { [key: string]: any } & { length?: never };
 async function __enfyra_runtime__(): Promise<__EnfyraPlainObject> {
 `;
   const suffix = `
@@ -2494,25 +2584,7 @@ async function __enfyra_runtime__(): Promise<__EnfyraPlainObject> {
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
   };
 
-  const sourceFiles = new Map<string, string>([[fileName, virtualSource]]);
-
-  const host: import('typescript').CompilerHost = {
-    fileExists: (name) => sourceFiles.has(name),
-    getCanonicalFileName: (name) => name,
-    getCurrentDirectory: () => '',
-    getDefaultLibFileName: () => libName,
-    getDirectories: () => [],
-    getNewLine: () => '\n',
-    getSourceFile: (name, languageVersion) => {
-      const text = sourceFiles.get(name);
-      return text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true);
-    },
-    readFile: (name) => sourceFiles.get(name),
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => {},
-  };
-
-  const program = ts.createProgram([fileName], compilerOptions, host);
+  const program = createEnfyraProgram(ts, 'enfyra-object-return', fileName, virtualSource, compilerOptions);
   const diagnostics = ts.getPreEmitDiagnostics(program, program.getSourceFile(fileName));
   const error = diagnostics.find((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error);
 
@@ -2533,14 +2605,26 @@ export async function validateEnfyraRequiredReturnScript(
     return { ok: false, message: 'Script must return a value.' };
   }
 
-  const ts = await loadTypeScript();
   const transformed = transformEnfyraCode(source);
+
+  if (language === 'javascript') {
+    const inspected = inspectTopLevelReturnsWithAcorn(transformed.code);
+    if (!inspected.parsed) {
+      return { ok: false, message: inspected.message };
+    }
+    if (!inspected.hasValueReturn) {
+      return { ok: false, message: 'Script must return a value.' };
+    }
+    return { ok: true };
+  }
+
+  const ts = await loadTypeScript();
   const sourceFile = ts.createSourceFile(
-    language === 'typescript' ? 'enfyra-return-source.ts' : 'enfyra-return-source.js',
+    'enfyra-return-source.ts',
     transformed.code,
     ts.ScriptTarget.ES2022,
     true,
-    language === 'typescript' ? ts.ScriptKind.TS : ts.ScriptKind.JS,
+    ts.ScriptKind.TS,
   );
   const hasTopLevelValueReturn = (node: import('typescript').Node): boolean => {
     if (
@@ -2566,20 +2650,8 @@ export async function validateEnfyraRequiredReturnScript(
     return { ok: false, message: 'Script must return a value.' };
   }
 
-  if (language === 'javascript') {
-    const message = await getEnfyraJavaScriptSyntaxError(
-      source,
-      'async function __enfyra_runtime__() {\n',
-      '\n}\n',
-    );
-    return message ? { ok: false, message } : { ok: true };
-  }
-
-  const fileName =
-    'enfyra-return-script.ts';
-  const libName = 'enfyra-lib.d.ts';
-  const prefix = `${libSource}
-type __EnfyraReturnValue = {} | null;
+  const fileName = 'enfyra-return-script.ts';
+  const prefix = `type __EnfyraReturnValue = {} | null;
 async function __enfyra_runtime__(): Promise<__EnfyraReturnValue> {
 `;
   const suffix = `
@@ -2600,25 +2672,7 @@ async function __enfyra_runtime__(): Promise<__EnfyraReturnValue> {
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
   };
 
-  const sourceFiles = new Map<string, string>([[fileName, virtualSource]]);
-
-  const host: import('typescript').CompilerHost = {
-    fileExists: (name) => sourceFiles.has(name),
-    getCanonicalFileName: (name) => name,
-    getCurrentDirectory: () => '',
-    getDefaultLibFileName: () => libName,
-    getDirectories: () => [],
-    getNewLine: () => '\n',
-    getSourceFile: (name, languageVersion) => {
-      const text = sourceFiles.get(name);
-      return text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true);
-    },
-    readFile: (name) => sourceFiles.get(name),
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => {},
-  };
-
-  const program = ts.createProgram([fileName], compilerOptions, host);
+  const program = createEnfyraProgram(ts, 'enfyra-required-return', fileName, virtualSource, compilerOptions);
   const diagnostics = ts.getPreEmitDiagnostics(program, program.getSourceFile(fileName));
   const error = diagnostics.find((diagnostic) => diagnostic.category === ts.DiagnosticCategory.Error);
 
@@ -2636,8 +2690,17 @@ export async function validateEnfyraNoReturnScript(
   const trimmed = source.trim();
   if (!trimmed) return { ok: true };
 
-  const ts = await loadTypeScript();
   const transformed = transformEnfyraCode(source);
+  const fastCheck = inspectTopLevelReturnsWithAcorn(transformed.code);
+  if (fastCheck.parsed) {
+    if (!fastCheck.hasAnyReturn) return { ok: true };
+    return {
+      ok: false,
+      message: 'Post-hook scripts must update @DATA/$ctx.$data instead of returning a value.',
+    };
+  }
+
+  const ts = await loadTypeScript();
   const sourceFile = ts.createSourceFile(
     'enfyra-no-return-script.ts',
     transformed.code,
@@ -2720,7 +2783,6 @@ async function lintVueScriptBlock(block: VueScriptBlock, index: number): Promise
   const ts = await loadTypeScript();
   const transformed = transformEnfyraCode(block.content);
   const fileName = `extension-script-${index}.${block.language === 'typescript' ? 'ts' : 'js'}`;
-  const libName = 'enfyra-vue-extension-lib.d.ts';
   const suffix = block.setup ? '\nexport {}' : '';
   const virtualSource = `${transformed.code}${suffix}`;
   const virtualMap = [
@@ -2742,28 +2804,13 @@ async function lintVueScriptBlock(block: VueScriptBlock, index: number): Promise
     moduleResolution: ts.ModuleResolutionKind.NodeJs,
   };
 
-  const sourceFiles = new Map<string, string>([
-    [fileName, virtualSource],
-    [libName, libSource],
-  ]);
-
-  const host: import('typescript').CompilerHost = {
-    fileExists: (name) => sourceFiles.has(name),
-    getCanonicalFileName: (name) => name,
-    getCurrentDirectory: () => '',
-    getDefaultLibFileName: () => libName,
-    getDirectories: () => [],
-    getNewLine: () => '\n',
-    getSourceFile: (name, languageVersion) => {
-      const text = sourceFiles.get(name);
-      return text === undefined ? undefined : ts.createSourceFile(name, text, languageVersion, true);
-    },
-    readFile: (name) => sourceFiles.get(name),
-    useCaseSensitiveFileNames: () => true,
-    writeFile: () => {},
-  };
-
-  const program = ts.createProgram([fileName, libName], compilerOptions, host);
+  const program = createEnfyraProgram(
+    ts,
+    `vue-script-${block.language}-${index}`,
+    fileName,
+    virtualSource,
+    compilerOptions,
+  );
   const diagnostics = ts.getPreEmitDiagnostics(program, program.getSourceFile(fileName));
 
   return diagnostics

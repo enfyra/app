@@ -9,18 +9,20 @@ export function useRoutes() {
   const routesLoading = useState<boolean>('routes:loading', () => false)
   const routesFetched = useState<boolean>('routes:fetched', () => false)
   const { getId } = useDatabase();
-  const {
-    data: routesData,
-    execute: executeRoutes
-  } = useApi<RecordListResponse<RouteCatalogEntry>>(() => '/enfyra_route', {
-    query: {
-      fields: ['id', 'path', 'isEnabled', 'updatedAt', 'mainTable.id', 'mainTable.name', 'mainTable.isSystem', 'mainTable.alias', 'mainTable.description', 'mainTable.isSingleRecord'].join(','),
-      limit: 0,
-      sort: 'path'
-    },
-    errorContext: 'Fetch Routes',
-    immediate: false
-  })
+  let routesApi: ReturnType<typeof useApi<RecordListResponse<RouteCatalogEntry>>> | null = null;
+
+  function getRoutesApi() {
+    routesApi ??= useApi<RecordListResponse<RouteCatalogEntry>>(() => '/enfyra_route', {
+      query: {
+        fields: ['id', 'path', 'isEnabled', 'updatedAt', 'mainTable.id', 'mainTable.name', 'mainTable.isSystem', 'mainTable.alias', 'mainTable.description', 'mainTable.isSingleRecord'].join(','),
+        limit: 0,
+        sort: 'path'
+      },
+      errorContext: 'Fetch Routes',
+      immediate: false
+    });
+    return routesApi;
+  }
   
   async function loadRoutes() {
     if (loadRoutesPromise) return loadRoutesPromise
@@ -28,9 +30,10 @@ export function useRoutes() {
     loadRoutesPromise = (async () => {
       routesLoading.value = true
       try {
-        const response = await executeRoutes()
+        const api = getRoutesApi()
+        const response = await api.execute()
         if (!response) return null
-        const allRoutes = routesData.value?.data || []
+        const allRoutes = api.data.value?.data || []
         
         const mapping: Record<string, string> = {}
         for (const route of allRoutes) {

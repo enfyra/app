@@ -507,20 +507,28 @@ watch(
   { deep: true }
 );
 
-watch(
+let initialDataCaptured = false;
+let stopInitialDataWatch: (() => void) | null = null;
+stopInitialDataWatch = watch(
   () => props.modelValue,
   (newValue) => {
     if (
+      !initialDataCaptured &&
       newValue &&
       Object.keys(newValue).length > 0 &&
       Object.keys(originalData.value).length === 0
     ) {
+      initialDataCaptured = true;
       originalData.value = JSON.parse(JSON.stringify(newValue));
       formChanges.update(newValue);
+      stopInitialDataWatch?.();
     }
   },
   { immediate: true, deep: true }
 );
+if (initialDataCaptured) {
+  stopInitialDataWatch();
+}
 
 let isConfirming = false;
 

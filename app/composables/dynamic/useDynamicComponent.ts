@@ -1,6 +1,5 @@
 import { markRaw, defineComponent, onMounted, onUnmounted, h } from "vue";
 
-import { availableComponents, getComposablesForPreview } from "./registry";
 import { useExtensionPerf } from "./useExtensionPerf";
 import { getPackages, detectPackages } from "./packages";
 import {
@@ -33,6 +32,13 @@ import type { PreviewState } from "./types";
 import type { ExtensionPreparationOptions } from "~/types/extension-loading";
 
 const componentLoadPromises = new Map<string, { promise: Promise<any>; promote: () => void }>();
+const extensionStyleRefCounts = new Map<string, number>();
+let registryModulePromise: Promise<typeof import("./registry")> | null = null;
+
+function loadExtensionRegistry() {
+  registryModulePromise ??= import("./registry");
+  return registryModulePromise;
+}
 
 function buildComponentLoadKey(extensionName: string, updatedAt?: string | Date): string {
   return `${extensionName}:${updatedAt ? new Date(updatedAt).getTime() : "latest"}`;
@@ -56,6 +62,8 @@ function wrapWithCssLifecycle(
         const scopeValue = `ext-${extensionName}`;
 
         onMounted(() => {
+          const nextCount = (extensionStyleRefCounts.get(styleId) ?? 0) + 1;
+          extensionStyleRefCounts.set(styleId, nextCount);
           if (!document.getElementById(styleId)) {
             const s = document.createElement("style");
             s.id = styleId;
@@ -65,7 +73,13 @@ function wrapWithCssLifecycle(
         });
 
         onUnmounted(() => {
-          document.getElementById(styleId)?.remove();
+          const nextCount = (extensionStyleRefCounts.get(styleId) ?? 1) - 1;
+          if (nextCount <= 0) {
+            extensionStyleRefCounts.delete(styleId);
+            document.getElementById(styleId)?.remove();
+          } else {
+            extensionStyleRefCounts.set(styleId, nextCount);
+          }
         });
 
         return () => h(
@@ -126,7 +140,11 @@ export const useDynamicComponent = () => {
 
       const loadPromise = (async () => {
         await checkpoint();
-        await Promise.all([setupVueGlobals(), getVueRuntime()]);
+        const [{ availableComponents }] = await Promise.all([
+          loadExtensionRegistry(),
+          setupVueGlobals(),
+          getVueRuntime(),
+        ]);
 
         const g = globalThis as any;
         const composables = getComposablesObject();
@@ -197,17 +215,15 @@ export const useDynamicComponent = () => {
         throw new Error("Extensions can only be loaded on client-side");
       }
 
-      await Promise.all([setupVueGlobals(), getVueRuntime()]);
+      const [{ availableComponents, getComposablesForPreview }] = await Promise.all([
+        loadExtensionRegistry(),
+        setupVueGlobals(),
+        getVueRuntime(),
+      ]);
 
       const g = globalThis as any;
       exposeVueGlobals(g);
-
-      const packagesObject: Record<string, any> = {};
-
-      g.packages = packagesObject;
-      if (typeof window !== "undefined") {
-        (window as any).packages = packagesObject;
-      }
+      setupPackagesGlobal(g);
 
       const codeForDetect = originalCode || compiledCode;
       if (codeForDetect) {
@@ -221,8 +237,6 @@ export const useDynamicComponent = () => {
           );
         }
       }
-
-      setupPackagesGlobal(g);
 
       const composables = getComposablesForPreview(previewState);
       exposeComposables(g, composables);

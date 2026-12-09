@@ -22,6 +22,51 @@ type MetadataResponse = {
 const clientSchemaRequests = new Map<string, Promise<TableSchema | null>>();
 let clientMetadataContextRequest: Promise<MetadataResponse | null> | null = null;
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function deepEqualValues(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") {
+    return false;
+  }
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!deepEqualValues(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a instanceof Date || b instanceof Date) {
+    return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) return false;
+  const keysA = Object.keys(a).filter((key) => a[key] !== undefined);
+  const keysB = Object.keys(b).filter((key) => b[key] !== undefined);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+    if (!deepEqualValues(a[key], b[key])) return false;
+  }
+  return true;
+}
+
+function areFormRecordsEqual(original: Record<string, any>, current: Record<string, any>): boolean {
+  const keysA = Object.keys(original).filter((key) => original[key] !== undefined);
+  const keysB = Object.keys(current).filter((key) => current[key] !== undefined);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (!Object.prototype.hasOwnProperty.call(current, key)) return false;
+    const valA = original[key] === "" ? null : original[key];
+    const valB = current[key] === "" ? null : current[key];
+    if (!deepEqualValues(valA, valB)) return false;
+  }
+  return true;
+}
+
 export function useSchema(tableName?: string | Ref<string>) {
   const schemas = useState<SchemaCollection>("schemas:data", () => ({}));
   const dbContext = useState<MetadataDatabaseContext>("database:context", () => ({
@@ -35,26 +80,33 @@ export function useSchema(tableName?: string | Ref<string>) {
   const schemaEpoch = useState<number>("schemas:epoch", () => 0);
   const metadataContextFetched = useState<boolean>("metadata-context:fetched", () => false);
   const schemaLoading = ref(false);
-  const requestedTableName = ref("");
   const localSchemaRequests = new Map<string, Promise<TableSchema | null>>();
-  const {
-    execute: executeMetadata,
-  } = useApi<MetadataResponse>(() => `/metadata/${encodeURIComponent(requestedTableName.value)}`, {
-    errorContext: "Fetch Schema",
-    disableErrorPage: true,
-    onError: (error: { status?: number }) => error.status === 404 || error.status === 503,
-  });
-  const { execute: executeMetadataContext } = useApi<MetadataResponse>("/metadata", {
-    errorContext: "Fetch Metadata Context",
-  });
+  let metadataApi: ReturnType<typeof useApi<MetadataResponse>> | null = null;
+  let metadataContextApi: ReturnType<typeof useApi<MetadataResponse>> | null = null;
+
+  function getMetadataApi() {
+    metadataApi ??= useApi<MetadataResponse>("/metadata", {
+      cancelPrevious: false,
+      errorContext: "Fetch Schema",
+      disableErrorPage: true,
+      onError: (error: { status?: number }) => error.status === 404 || error.status === 503,
+    });
+    return metadataApi;
+  }
+
+  function getMetadataContextApi() {
+    metadataContextApi ??= useApi<MetadataResponse>("/metadata", {
+      errorContext: "Fetch Metadata Context",
+    });
+    return metadataContextApi;
+  }
 
   const tableNameRef = tableName
     ? isRef(tableName) ? tableName : ref(tableName)
     : ref("");
 
   async function requestSchema(name: string): Promise<TableSchema | null> {
-    requestedTableName.value = name;
-    const response = await executeMetadata() as MetadataResponse | null;
+    const response = await getMetadataApi().execute({ id: name }) as MetadataResponse | null;
     if (!response?.data) return null;
 
     updateDatabaseContext(response);
@@ -74,7 +126,7 @@ export function useSchema(tableName?: string | Ref<string>) {
     }
 
     let request: Promise<MetadataResponse | null>;
-    request = executeMetadataContext().then((rawResponse) => {
+    request = getMetadataContextApi().execute().then((rawResponse) => {
       const response = rawResponse as MetadataResponse | null;
       if (!response) return null;
       updateDatabaseContext(response);
@@ -153,13 +205,15 @@ export function useSchema(tableName?: string | Ref<string>) {
     return ensureSchema(name, { force: true });
   }
 
-  watch(
-    [tableNameRef, schemaEpoch],
-    ([name]) => {
-      if (name) void ensureSchema(name);
-    },
-    { immediate: true },
-  );
+  if (tableName !== undefined) {
+    watch(
+      [tableNameRef, schemaEpoch],
+      ([name]) => {
+        if (name) void ensureSchema(name);
+      },
+      { immediate: true },
+    );
+  }
 
   const definition = computed<TableDefinitionField[]>(
     () => schemas.value[tableNameRef.value]?.definition || []
@@ -325,16 +379,7 @@ export function useSchema(tableName?: string | Ref<string>) {
     return {
       originalData: readonly(originalData),
       update: (data) => { originalData.value = JSON.parse(JSON.stringify(data)); },
-      checkChanges: (data) => {
-        const normalize = (obj: Record<string, any>) => {
-          const result: Record<string, any> = {};
-          for (const key of Object.keys(obj)) {
-            result[key] = obj[key] === "" ? null : obj[key];
-          }
-          return result;
-        };
-        return JSON.stringify(normalize(originalData.value)) !== JSON.stringify(normalize(data));
-      },
+      checkChanges: (data) => !areFormRecordsEqual(originalData.value, data),
       discardChanges: () => JSON.parse(JSON.stringify(originalData.value)),
     };
   }

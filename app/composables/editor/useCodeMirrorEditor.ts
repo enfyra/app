@@ -30,8 +30,6 @@ export function useCodeMirrorEditor(options: CodeMirrorEditorOptions) {
     emit('update:modelValue', val);
   }, { flush: 'post' });
 
-  let keyupHandler: (() => void) | null = null;
-
   function getEditorExtensions(extensions: Extension[]) {
     return updateListenerExtension
       ? [...extensions, updateListenerExtension]
@@ -63,16 +61,6 @@ export function useCodeMirrorEditor(options: CodeMirrorEditorOptions) {
       parent: editorRef.value,
     });
 
-    if (editorView.value.dom) {
-      keyupHandler = () => {
-        const newCode = editorView.value?.state.doc.toString() || '';
-        if (newCode !== code.value) {
-          code.value = newCode;
-        }
-      };
-      editorView.value.dom.addEventListener('keyup', keyupHandler);
-    }
-
     if (editorRef.value.parentElement) {
       const parent = editorRef.value.parentElement;
       if (parent.style.height) {
@@ -100,10 +88,6 @@ export function useCodeMirrorEditor(options: CodeMirrorEditorOptions) {
   });
 
   function destroyEditor() {
-    if (keyupHandler && editorView.value?.dom) {
-      editorView.value.dom.removeEventListener('keyup', keyupHandler);
-      keyupHandler = null;
-    }
     editorView.value?.destroy();
     editorView.value = null;
     updateListenerExtension = null;

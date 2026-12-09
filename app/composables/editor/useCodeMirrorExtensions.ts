@@ -1,17 +1,149 @@
 import type { CompletionSource } from '@codemirror/autocomplete';
 import type { Diagnostic } from '@codemirror/lint';
-import type { Extension, Text } from '@codemirror/state';
+import type { Extension } from '@codemirror/state';
 import type { Decoration, DecorationSet, EditorView, ViewUpdate } from '@codemirror/view';
 import type { CodeMirrorModuleSource } from '~/types/code-editor-runtime';
 import { ENFYRA_COMPLETIONS, ENFYRA_METHOD_COMPLETIONS, VUE_COMPLETIONS, VUE_COMPONENT_COMPLETIONS, VUE_SFC_TAG_COMPLETIONS, VUE_TEMPLATE_COMPLETIONS } from '~/utils/editor-completions.constants';
 
 type EnfyraTypeScriptLinterModule = typeof import('~/utils/editor/enfyraTypeScriptLinter');
+type CodeMirrorLoadedModules = NonNullable<ReturnType<typeof useCodeMirrorLazy>['codeMirrorModules']['value']>;
 
 let enfyraTypeScriptLinterPromise: Promise<EnfyraTypeScriptLinterModule> | null = null;
 
 function loadEnfyraTypeScriptLinter() {
   enfyraTypeScriptLinterPromise ??= import('~/utils/editor/enfyraTypeScriptLinter');
   return enfyraTypeScriptLinterPromise;
+}
+
+const ENFYRA_MACRO_NAMES = 'CACHE|REPOS|HELPERS|STORAGE|LOGS|ERRORS|BODY|ENV|DATA|STATUS|PARAMS|QUERY|USER|REQ|RES|SHARE|API|UPLOADED_FILE|PKGS|SOCKET|DISPATCH|TRANSACTION|FLOW|FLOW_LAST|FLOW_META|FLOW_PAYLOAD';
+const TEMPLATE_REGEX = new RegExp(`@(${ENFYRA_MACRO_NAMES})\\b`, 'g');
+const TEMPLATE_WITH_BRACKET_REGEX = new RegExp(`@(${ENFYRA_MACRO_NAMES})\\s*\\[(['"])([^'"]*)\\1\\]`, 'g');
+const THROW_REGEX = /@THROW\d*/g;
+const ALL_AT_REGEX = /@/g;
+const TABLE_REGEX = /#([a-zA-Z_][a-zA-Z0-9_]*)\b/g;
+const PERCENTAGE_REGEX = /%([a-zA-Z_][a-zA-Z0-9_]*)\b/g;
+
+interface EnfyraDecorationSet {
+  template: Decoration;
+  throwDec: Decoration;
+  table: Decoration;
+  percentage: Decoration;
+  standaloneAt: Decoration;
+}
+
+const decorationCache = new WeakMap<object, EnfyraDecorationSet>();
+
+function getEnfyraDecorations(m: Pick<CodeMirrorLoadedModules, 'Decoration'>): EnfyraDecorationSet {
+  let cached = decorationCache.get(m.Decoration as object);
+  if (!cached) {
+    cached = {
+      template: m.Decoration.mark({
+        tagName: "span",
+        class: "cm-enfyra-template",
+        attributes: {
+          style: "color: #4EC9B0 !important; font-weight: bold !important; background: transparent !important;"
+        }
+      }),
+      throwDec: m.Decoration.mark({
+        tagName: "span",
+        class: "cm-enfyra-throw",
+        attributes: {
+          style: "color: #F48771 !important; font-weight: bold !important; background: transparent !important;"
+        }
+      }),
+      table: m.Decoration.mark({
+        tagName: "span",
+        class: "cm-enfyra-table",
+        attributes: {
+          style: "color: #DCDCAA !important; font-weight: bold !important; background: transparent !important;"
+        }
+      }),
+      percentage: m.Decoration.mark({
+        tagName: "span",
+        class: "cm-enfyra-percentage",
+        attributes: {
+          style: "color: #C586C0 !important; font-weight: bold !important; background: transparent !important;"
+        }
+      }),
+      standaloneAt: m.Decoration.mark({
+        tagName: "span",
+        class: "cm-enfyra-standalone-at",
+        attributes: {
+          style: "color: inherit !important; background: transparent !important; position: relative; z-index: 10;"
+        }
+      }),
+    };
+    decorationCache.set(m.Decoration as object, cached);
+  }
+  return cached;
+}
+
+export function computeCommentRanges(text: string, limit = text.length): Array<[number, number]> {
+  const ranges: Array<[number, number]> = [];
+  const endLimit = Math.min(text.length, limit);
+  let i = 0;
+
+  while (i < endLimit) {
+    const ch = text[i];
+
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const quote = ch;
+      i++;
+      while (i < endLimit) {
+        if (text[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (text[i] === quote) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+
+    if (ch === '/' && i + 1 < text.length) {
+      const next = text[i + 1];
+      if (next === '/') {
+        const start = i;
+        const nl = text.indexOf('\n', i + 2);
+        const end = nl === -1 ? text.length : nl;
+        ranges.push([start, end]);
+        i = end + 1;
+        continue;
+      }
+      if (next === '*') {
+        const start = i;
+        const closeIdx = text.indexOf('*/', i + 2);
+        const end = closeIdx === -1 ? text.length : closeIdx + 2;
+        ranges.push([start, end]);
+        i = end;
+        continue;
+      }
+    }
+
+    i++;
+  }
+
+  return ranges;
+}
+
+export function isOffsetInCommentRanges(ranges: ReadonlyArray<[number, number]>, offset: number): boolean {
+  let lo = 0;
+  let hi = ranges.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const [start, end] = ranges[mid]!;
+    if (offset < start) {
+      hi = mid - 1;
+    } else if (offset >= end) {
+      lo = mid + 1;
+    } else {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function useCodeMirrorExtensions(codeMirrorModules?: CodeMirrorModuleSource) {
@@ -22,152 +154,105 @@ export function useCodeMirrorExtensions(codeMirrorModules?: CodeMirrorModuleSour
   })
 
   const getModules = () => modules.value
-  function isInComment(doc: Text, absolutePos: number): boolean {
-    const fullText = doc.toString()
-    const beforePos = fullText.substring(0, absolutePos)
-    
-    const lineCommentIndex = beforePos.lastIndexOf('//')
-    if (lineCommentIndex !== -1) {
-      const afterComment = fullText.substring(lineCommentIndex + 2, absolutePos)
-      if (!afterComment.includes('\n')) {
-        return true
-      }
-    }
-    
-    const blockCommentStart = beforePos.lastIndexOf('/*')
-    if (blockCommentStart !== -1) {
-      const blockCommentEnd = fullText.indexOf('*/', blockCommentStart)
-      if (blockCommentEnd === -1 || blockCommentStart + 2 + blockCommentEnd >= absolutePos) {
-        return true
-      }
-    }
-    
-    return false
-  }
 
   function buildEnfyraDecorations(view: EditorView): DecorationSet | null {
     const m = getModules()
     if (!m) return null
     const builder = new m.RangeSetBuilder<Decoration>()
     const doc = view.state.doc
+    const visibleRanges = view.visibleRanges
+    if (visibleRanges.length === 0) return builder.finish()
 
-    const templateDecoration = m.Decoration.mark({
-      tagName: "span",
-      class: "cm-enfyra-template",
-      attributes: {
-        style: "color: #4EC9B0 !important; font-weight: bold !important; background: transparent !important;"
-      }
-    })
-
-    const throwDecoration = m.Decoration.mark({
-      tagName: "span",
-      class: "cm-enfyra-throw",
-      attributes: {
-        style: "color: #F48771 !important; font-weight: bold !important; background: transparent !important;"
-      }
-    })
-
-    const tableAccessDecoration = m.Decoration.mark({
-      tagName: "span",
-      class: "cm-enfyra-table",
-      attributes: {
-        style: "color: #DCDCAA !important; font-weight: bold !important; background: transparent !important;"
-      }
-    })
-
-    const percentageDecoration = m.Decoration.mark({
-      tagName: "span",
-      class: "cm-enfyra-percentage",
-      attributes: {
-        style: "color: #C586C0 !important; font-weight: bold !important; background: transparent !important;"
-      }
-    })
-
-    const standaloneAtDecoration = m.Decoration.mark({
-      tagName: "span",
-      class: "cm-enfyra-standalone-at",
-      attributes: {
-        style: "color: inherit !important; background: transparent !important; position: relative; z-index: 10;"
-      }
-    })
+    const maxTo = visibleRanges[visibleRanges.length - 1]!.to
+    const prefixText = doc.sliceString(0, maxTo)
+    const commentRanges = computeCommentRanges(prefixText, maxTo)
+    const {
+      template: templateDecoration,
+      throwDec: throwDecoration,
+      table: tableAccessDecoration,
+      percentage: percentageDecoration,
+      standaloneAt: standaloneAtDecoration,
+    } = getEnfyraDecorations(m)
 
     const allDecorations: Array<{ from: number; to: number; decoration: Decoration }> = []
+    const visitedLines = new Set<number>()
 
-    for (let i = 1; i <= doc.lines; i++) {
-      const line = doc.line(i)
-      const text = line.text
+    for (const range of visibleRanges) {
+      const startLine = doc.lineAt(range.from).number
+      const endLine = doc.lineAt(range.to).number
 
-      const templateRegex = /@(CACHE|REPOS|HELPERS|STORAGE|LOGS|ERRORS|BODY|ENV|DATA|STATUS|PARAMS|QUERY|USER|REQ|RES|SHARE|API|UPLOADED_FILE|PKGS|SOCKET|DISPATCH|TRANSACTION|FLOW|FLOW_LAST|FLOW_META|FLOW_PAYLOAD)\b/g
-      const templateWithBracketRegex = /@(CACHE|REPOS|HELPERS|STORAGE|LOGS|ERRORS|BODY|ENV|DATA|STATUS|PARAMS|QUERY|USER|REQ|RES|SHARE|API|UPLOADED_FILE|PKGS|SOCKET|DISPATCH|TRANSACTION|FLOW|FLOW_LAST|FLOW_META|FLOW_PAYLOAD)\s*\[(['"])([^'"]*)\1\]/g
-      const throwRegex = /@THROW\d*/g
+      for (let i = startLine; i <= endLine; i++) {
+        if (visitedLines.has(i)) continue
+        visitedLines.add(i)
 
-      const matchedRanges: Array<{ from: number; to: number }> = []
-      let match
+        const line = doc.line(i)
+        const text = line.text
+        if (!text.includes('@') && !text.includes('#') && !text.includes('%')) continue
 
-      while ((match = templateWithBracketRegex.exec(text)) !== null) {
-        const absolutePos = line.from + match.index
-        if (!isInComment(doc, absolutePos)) {
-          const fullMatch = match[0]
-          allDecorations.push({ from: absolutePos, to: absolutePos + fullMatch.length, decoration: templateDecoration })
-          matchedRanges.push({ from: absolutePos, to: absolutePos + fullMatch.length })
+        const matchedRanges: Array<{ from: number; to: number }> = []
+        let match: RegExpExecArray | null
+
+        TEMPLATE_WITH_BRACKET_REGEX.lastIndex = 0
+        while ((match = TEMPLATE_WITH_BRACKET_REGEX.exec(text)) !== null) {
+          const absolutePos = line.from + match.index
+          if (!isOffsetInCommentRanges(commentRanges, absolutePos)) {
+            const fullMatch = match[0]
+            allDecorations.push({ from: absolutePos, to: absolutePos + fullMatch.length, decoration: templateDecoration })
+            matchedRanges.push({ from: absolutePos, to: absolutePos + fullMatch.length })
+          }
         }
-      }
 
-      while ((match = templateRegex.exec(text)) !== null) {
-        const absolutePos = line.from + match.index
-        if (!isInComment(doc, absolutePos)) {
-          const isAlreadyMatched = matchedRanges.some(range =>
-            absolutePos >= range.from && absolutePos < range.to
-          )
-          if (!isAlreadyMatched) {
-            allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: templateDecoration })
+        TEMPLATE_REGEX.lastIndex = 0
+        while ((match = TEMPLATE_REGEX.exec(text)) !== null) {
+          const absolutePos = line.from + match.index
+          if (!isOffsetInCommentRanges(commentRanges, absolutePos)) {
+            const isAlreadyMatched = matchedRanges.some(r => absolutePos >= r.from && absolutePos < r.to)
+            if (!isAlreadyMatched) {
+              allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: templateDecoration })
+              matchedRanges.push({ from: absolutePos, to: absolutePos + match[0].length })
+            }
+          }
+        }
+
+        THROW_REGEX.lastIndex = 0
+        while ((match = THROW_REGEX.exec(text)) !== null) {
+          const absolutePos = line.from + match.index
+          if (!isOffsetInCommentRanges(commentRanges, absolutePos)) {
+            allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: throwDecoration })
             matchedRanges.push({ from: absolutePos, to: absolutePos + match[0].length })
           }
         }
-      }
 
-      while ((match = throwRegex.exec(text)) !== null) {
-        const absolutePos = line.from + match.index
-        if (!isInComment(doc, absolutePos)) {
-          allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: throwDecoration })
-          matchedRanges.push({ from: absolutePos, to: absolutePos + match[0].length })
-        }
-      }
-
-      const allAtRegex = /@/g
-      while ((match = allAtRegex.exec(text)) !== null) {
-        const absolutePos = line.from + match.index
-        if (!isInComment(doc, absolutePos)) {
-          const isMatched = matchedRanges.some(range =>
-            absolutePos >= range.from && absolutePos < range.to
-          )
-          if (!isMatched) {
-            const nextChar = text[match.index + 1]
-            if (!nextChar) {
+        ALL_AT_REGEX.lastIndex = 0
+        while ((match = ALL_AT_REGEX.exec(text)) !== null) {
+          const absolutePos = line.from + match.index
+          if (!isOffsetInCommentRanges(commentRanges, absolutePos)) {
+            const isMatched = matchedRanges.some(r => absolutePos >= r.from && absolutePos < r.to)
+            if (!isMatched && !text[match.index + 1]) {
               allDecorations.push({ from: absolutePos, to: absolutePos + 1, decoration: standaloneAtDecoration })
             }
           }
         }
-      }
 
-      const tableRegex = /#([a-zA-Z_][a-zA-Z0-9_]*)\b/g
-      while ((match = tableRegex.exec(text)) !== null) {
-        const absolutePos = line.from + match.index
-        if (!isInComment(doc, absolutePos)) {
-          allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: tableAccessDecoration })
+        TABLE_REGEX.lastIndex = 0
+        while ((match = TABLE_REGEX.exec(text)) !== null) {
+          const absolutePos = line.from + match.index
+          if (!isOffsetInCommentRanges(commentRanges, absolutePos)) {
+            allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: tableAccessDecoration })
+          }
         }
-      }
 
-      const percentageRegex = /%([a-zA-Z_][a-zA-Z0-9_]*)\b/g
-      while ((match = percentageRegex.exec(text)) !== null) {
-        const absolutePos = line.from + match.index
-        if (!isInComment(doc, absolutePos)) {
-          allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: percentageDecoration })
+        PERCENTAGE_REGEX.lastIndex = 0
+        while ((match = PERCENTAGE_REGEX.exec(text)) !== null) {
+          const absolutePos = line.from + match.index
+          if (!isOffsetInCommentRanges(commentRanges, absolutePos)) {
+            allDecorations.push({ from: absolutePos, to: absolutePos + match[0].length, decoration: percentageDecoration })
+          }
         }
       }
     }
 
-    allDecorations.sort((a, b) => a.from - b.from)
+    allDecorations.sort((a, b) => a.from - b.from || a.to - b.to)
 
     for (const dec of allDecorations) {
       builder.add(dec.from, dec.to, dec.decoration)
@@ -479,6 +564,8 @@ export function useCodeMirrorExtensions(codeMirrorModules?: CodeMirrorModuleSour
     getLanguageExtension,
     getBasicSetup,
     enfyraSyntaxPlugin,
-    basicSetup: getBasicSetup("javascript"),
+    get basicSetup() {
+      return getBasicSetup("javascript");
+    },
   };
 }

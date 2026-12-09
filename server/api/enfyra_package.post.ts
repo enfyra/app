@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
       method: "POST",
       headers: { ...headers, ...buildForwardedHeaders(event.node.req), "Content-Type": "application/json" },
       body: finalBody,
+      timeout: Number(config.apiProxy?.headersTimeout) || 650000,
     });
   } catch (error: any) {
     if (error.statusCode) throw error;
