@@ -22,21 +22,30 @@ export function useMenuRegistry() {
   const { getId } = useDatabase();
 
   const menuGroups = computed(() => {
-    const topLevelItems = menuItems.value.filter(item => {
-      if (isDynamicMenuPath(item.route || item.path)) return false;
-      if (!item.parent) {
-        if (item.type === 'Dropdown Menu') return true;
-        if (item.type === 'Menu') return true;
+    const items = menuItems.value;
+    const childrenByParent = new Map<string, MenuItem[]>();
+    const topLevelItems: MenuItem[] = [];
+
+    for (const item of items) {
+      if (item.parent) {
+        const key = String(item.parent);
+        let bucket = childrenByParent.get(key);
+        if (!bucket) {
+          bucket = [];
+          childrenByParent.set(key, bucket);
+        }
+        bucket.push(item);
+      } else if (
+        !isDynamicMenuPath(item.route || item.path) &&
+        (item.type === 'Dropdown Menu' || item.type === 'Menu')
+      ) {
+        topLevelItems.push(item);
       }
-      return false;
-    });
+    }
 
     function buildMenuTree(item: any): any {
-      const directChildren = menuItems.value.filter(child => {
-        if (!child.parent) return false;
-        return String(child.parent) === String(item.id);
-      });
-      const childSource = directChildren.length > 0 ? directChildren : (item.children || []);
+      const directChildren = childrenByParent.get(String(item.id));
+      const childSource = directChildren && directChildren.length > 0 ? directChildren : (item.children || []);
       const children = childSource.filter((child: any) => !isDynamicMenuPath(child.route || child.path));
 
       return {
@@ -49,7 +58,7 @@ export function useMenuRegistry() {
       };
     }
 
-    const groups = topLevelItems
+    return topLevelItems
       .map(buildMenuTree)
       .sort((a, b) => {
         if (a.position !== b.position) {
@@ -57,8 +66,6 @@ export function useMenuRegistry() {
         }
         return compareMenuOrder(a, b);
       });
-
-    return groups;
   });
 
   const registerMenuItem = (item: MenuItem) => {
@@ -139,38 +146,59 @@ export function useMenuRegistry() {
       .filter((item) => item.isEnabled)
       .sort(compareMenuOrder);
 
-    function buildChildren(parentId: string | number): any[] {
-      return allMenus
-        .filter((menuItem) => {
-          const menuParentId = getId(menuItem.parent);
-          return menuParentId && String(menuParentId) === String(parentId);
-        })
-        .map((child) => {
-          const childId = getId(child);
-          return {
-            ...child,
-            id: String(childId),
-            route: normalizePath(child.path),
-            children: childId ? buildChildren(childId) : [],
-          };
-        });
+    const childrenByParent = new Map<string, MenuDefinition[]>();
+    for (const menuItem of allMenus) {
+      const menuParentId = getId(menuItem.parent);
+      if (!menuParentId) continue;
+      const key = String(menuParentId);
+      let bucket = childrenByParent.get(key);
+      if (!bucket) {
+        bucket = [];
+        childrenByParent.set(key, bucket);
+      }
+      bucket.push(menuItem);
     }
 
-    allMenus.forEach((item) => {
-      const itemId = getId(item);
-      if (!itemId) return;
+    function buildChildren(parentId: string | number): any[] {
+      const directChildren = childrenByParent.get(String(parentId)) || [];
+      return directChildren.map((child) => {
+        const childId = getId(child);
+        return {
+          ...child,
+          id: String(childId),
+          route: normalizePath(child.path),
+          children: childId ? buildChildren(childId) : [],
+        };
+      });
+    }
 
+    const nextItems = [...menuItems.value];
+    const indexById = new Map<string, number>(
+      nextItems.map((item, idx) => [item.id, idx]),
+    );
+
+    for (const item of allMenus) {
+      const itemId = getId(item);
+      if (!itemId) continue;
+      const id = String(itemId);
       const parentId = getId(item.parent);
-      const children = buildChildren(itemId);
-      
-      registerMenuItem({
+      const processed = {
         ...item,
-        id: String(itemId),
+        id,
         route: normalizePath(item.path),
         parent: parentId ? String(parentId) : undefined,
-        children,
-      } as any);
-    });
+        children: buildChildren(itemId),
+      } as any;
+      const existingIndex = indexById.get(id);
+      if (existingIndex !== undefined) {
+        nextItems[existingIndex] = processed;
+      } else {
+        indexById.set(id, nextItems.length);
+        nextItems.push(processed);
+      }
+    }
+
+    menuItems.value = nextItems;
   };
 
   const reregisterAllMenus = async (
@@ -212,43 +240,58 @@ export function useMenuRegistry() {
       return;
     }
 
-    const tableMenuItems = menuItems.value.filter(
-      (item) => item.id.startsWith("data-")
-    );
-    tableMenuItems.forEach((item) => {
-      unregisterMenuItem(item.id);
-    });
+    const baseItems: MenuItem[] = [];
+    for (const item of menuItems.value) {
+      if (item.id.startsWith("data-")) {
+        menuItemOwners.delete(item.id);
+      } else {
+        baseItems.push(item);
+      }
+    }
 
     if (!routes || routes.length === 0) {
+      menuItems.value = baseItems;
       return;
     }
 
-    const dataParent = menuItems.value.find((item) => item.id === dataParentId);
+    const dataParent = baseItems.find((item) => item.id === dataParentId);
     const inheritedVisibility = {
       isPublic: dataParent?.isPublic === true,
       ...(dataParent?.menuPermissions === undefined ? {} : { menuPermissions: dataParent.menuPermissions }),
     };
 
-    routes.forEach((route: any) => {
-      if (!route.mainTable) return;
-      if (route.isEnabled === false) return;
+    const indexById = new Map<string, number>(
+      baseItems.map((item, idx) => [item.id, idx]),
+    );
+
+    for (const route of routes) {
+      if (!route.mainTable) continue;
+      if (route.isEnabled === false) continue;
 
       const table = route.mainTable;
       const tableName = table.name;
-      if (!tableName) return;
+      if (!tableName || table.isSystem) continue;
 
-      if (table.isSystem) return;
-
-      registerMenuItem({
-        id: `data-${tableName}`,
+      const id = `data-${tableName}`;
+      const menuItem: MenuItem = {
+        id,
         label: table.alias || tableName,
         route: `/data/${tableName}`,
         icon: table.icon || "lucide:database",
         parent: dataParentId as any,
         type: "Menu",
         ...inheritedVisibility,
-      });
-    });
+      };
+      const existingIndex = indexById.get(id);
+      if (existingIndex !== undefined) {
+        baseItems[existingIndex] = menuItem;
+      } else {
+        indexById.set(id, baseItems.length);
+        baseItems.push(menuItem);
+      }
+    }
+
+    menuItems.value = baseItems;
   };
 
   const registerDataMenuItems = async (

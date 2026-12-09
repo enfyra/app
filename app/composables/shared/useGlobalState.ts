@@ -1,4 +1,6 @@
+import type { ApiError } from '~/types/api';
 import type { GlobalAppPackage, GlobalSettings, GlobalStorageConfig, RecordListResponse } from '~/types/global-state';
+import { invalidatePackageVersionCache } from '~/composables/dynamic/packages';
 
 const ROUTE_LOADING_DELAY_MS = 180;
 let routeLoadingDelayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -7,6 +9,8 @@ export const useGlobalState = () => {
   const settings = useState<GlobalSettings>("global:settings", () => ({}));
   const storageConfigs = useState<GlobalStorageConfig[]>("global:storage:configs", () => []);
   const storageConfigsFetched = useState<boolean>("global:storage:configs:fetched", () => false);
+  const storageConfigsPending = useState<boolean>("global:storage:configs:pending", () => false);
+  const storageConfigsError = useState<ApiError | null>("global:storage:configs:error", () => null);
   const appPackages = useState<GlobalAppPackage[]>("global:app:packages", () => []);
   const packageCacheState = useState<Map<string, unknown>>("global:app:packages:cache", () => new Map());
   const packageCacheTimestamp = useState<number>("global:app:packages:cache:timestamp", () => 0);
@@ -42,68 +46,79 @@ export const useGlobalState = () => {
     "type",
   ].join(",");
 
-  const {
-    data: settingsData,
-    execute: executeFetchSettings,
-  } = useApi<RecordListResponse<GlobalSettings>>(() => "/enfyra_setting", {
-    query: {
-      fields: "*,defaultPage.*",
-      limit: 0,
-    },
-    errorContext: "Fetch Settings",
-  });
+  let settingsApi: ReturnType<typeof useApi<RecordListResponse<GlobalSettings>>> | null = null;
+  let storageConfigsApi: ReturnType<typeof useApi<RecordListResponse<GlobalStorageConfig>>> | null = null;
+  let appPackagesApi: ReturnType<typeof useApi<RecordListResponse<GlobalAppPackage>>> | null = null;
 
-  const {
-    data: storageConfigsData,
-    pending: storageConfigsPending,
-    error: storageConfigsError,
-    execute: executeFetchStorageConfigs,
-  } = useApi<RecordListResponse<GlobalStorageConfig>>(() => "/enfyra_storage_config", {
-    query: {
-      fields: GLOBAL_STORAGE_CONFIG_FIELDS,
-      limit: 0,
-      sort: "-createdAt",
-      filter: {
-        isEnabled: {
-          _eq: true,
-        },
-      }
-    },
-    errorContext: "Fetch Storage Configs",
-  });
+  function getSettingsApi() {
+    settingsApi ??= useApi<RecordListResponse<GlobalSettings>>(() => "/enfyra_setting", {
+      query: {
+        fields: "*,defaultPage.*",
+        limit: 0,
+      },
+      errorContext: "Fetch Settings",
+    });
+    return settingsApi;
+  }
 
-  const {
-    data: appPackagesData,
-    execute: executeFetchAppPackages,
-  } = useApi<RecordListResponse<GlobalAppPackage>>(() => "/enfyra_package", {
-    query: {
-      fields: GLOBAL_APP_PACKAGE_FIELDS,
-      limit: 0,
-      filter: {
-        type: {
-          _eq: "App",
-        },
-      }
-    },
-    errorContext: "Fetch App Packages",
-  });
+  function getStorageConfigsApi() {
+    storageConfigsApi ??= useApi<RecordListResponse<GlobalStorageConfig>>(() => "/enfyra_storage_config", {
+      query: {
+        fields: GLOBAL_STORAGE_CONFIG_FIELDS,
+        limit: 0,
+        sort: "-createdAt",
+        filter: {
+          isEnabled: {
+            _eq: true,
+          },
+        }
+      },
+      errorContext: "Fetch Storage Configs",
+    });
+    return storageConfigsApi;
+  }
+
+  function getAppPackagesApi() {
+    appPackagesApi ??= useApi<RecordListResponse<GlobalAppPackage>>(() => "/enfyra_package", {
+      query: {
+        fields: GLOBAL_APP_PACKAGE_FIELDS,
+        limit: 0,
+        filter: {
+          type: {
+            _eq: "App",
+          },
+        }
+      },
+      errorContext: "Fetch App Packages",
+    });
+    return appPackagesApi;
+  }
 
   async function fetchSetting() {
-    const response = await executeFetchSettings();
+    const api = getSettingsApi();
+    const response = await api.execute();
     if (!response) return null;
-    settings.value = settingsData.value?.data[0] || {};
+    settings.value = api.data.value?.data[0] || {};
     return response;
   }
 
   async function fetchStorageConfigs() {
-    const response = await executeFetchStorageConfigs();
-    if (!response) {
-      storageConfigsFetched.value = false;
-      return null;
+    const api = getStorageConfigsApi();
+    storageConfigsPending.value = true;
+    storageConfigsError.value = null;
+    try {
+      const response = await api.execute();
+      storageConfigsError.value = api.error.value;
+      if (!response) {
+        storageConfigsFetched.value = false;
+        return null;
+      }
+      storageConfigs.value = api.data.value?.data || [];
+      storageConfigsFetched.value = true;
+      return response;
+    } finally {
+      storageConfigsPending.value = false;
     }
-    storageConfigs.value = storageConfigsData.value?.data || [];
-    storageConfigsFetched.value = true;
-    return response;
   }
 
   function invalidateStorageConfigs() {
@@ -111,15 +126,18 @@ export const useGlobalState = () => {
   }
 
   async function fetchAppPackages() {
-    await executeFetchAppPackages();
-    appPackages.value = appPackagesData.value?.data || [];
+    const api = getAppPackagesApi();
+    await api.execute();
+    appPackages.value = api.data.value?.data || [];
     packageCacheState.value.clear();
     packageCacheTimestamp.value = Date.now();
+    invalidatePackageVersionCache();
   }
 
   function clearPackageCache() {
     packageCacheState.value.clear();
     packageCacheTimestamp.value = Date.now();
+    invalidatePackageVersionCache();
   }
 
   function toggleSidebar() {

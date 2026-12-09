@@ -1,6 +1,8 @@
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false });
 
+import "prosemirror-tables/style/tables.css";
+import "~/assets/css/highlight.css";
 import type { EditorToolbarItem } from "@nuxt/ui/components/EditorToolbar.vue";
 import type { StarterKitOptions } from "@tiptap/starter-kit";
 import type { Editor } from "@tiptap/vue-3";

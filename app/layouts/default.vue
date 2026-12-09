@@ -143,9 +143,8 @@ watch(() => route.path, async () => {
   document.getElementById('dashboard-panel-workspace')?.focus({ preventScroll: true });
 });
 
-await useInitialData();
 await Promise.all([
-  useMenuInit(),
+  useInitialData().then(() => useMenuInit()),
   useGlobalExtensionsInit({ throwOnError: false }),
 ]);
 markInitialReady();

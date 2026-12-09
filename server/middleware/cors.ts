@@ -11,6 +11,7 @@ interface CorsCache {
 
 const CACHE_TTL = 5 * 60 * 1000;
 const ERROR_COOLDOWN = 30 * 1000;
+const CORS_FETCH_TIMEOUT_MS = 5_000;
 const DEFAULT_ALLOWED_HEADERS = 'Content-Type, Authorization, X-Requested-With, X-Correlation-ID, Paddle-Signature, Range';
 
 let cachedCorsData: CorsCache = {
@@ -19,6 +20,7 @@ let cachedCorsData: CorsCache = {
   loaded: false,
 };
 let lastFetchError = 0;
+let inFlightOriginsFetch: Promise<CorsCache> | null = null;
 
 async function fetchAllowedOrigins(): Promise<string[] | null> {
   const markUnavailable = (message: string, error?: unknown): null => {
@@ -44,6 +46,7 @@ async function fetchAllowedOrigins(): Promise<string[] | null> {
       headers: {
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(CORS_FETCH_TIMEOUT_MS),
     });
 
     if (!response.ok) {
@@ -65,32 +68,49 @@ async function fetchAllowedOrigins(): Promise<string[] | null> {
   }
 }
 
+function refreshAllowedOrigins(): Promise<CorsCache> {
+  if (inFlightOriginsFetch) return inFlightOriginsFetch;
+  let pending!: Promise<CorsCache>;
+  pending = fetchAllowedOrigins()
+    .then((origins) => {
+      const next: CorsCache = origins === null
+        ? { origins: [], timestamp: 0, loaded: false }
+        : { origins, timestamp: Date.now(), loaded: true };
+      if (inFlightOriginsFetch === pending) {
+        cachedCorsData = next;
+      }
+      return cachedCorsData;
+    })
+    .finally(() => {
+      if (inFlightOriginsFetch === pending) {
+        inFlightOriginsFetch = null;
+      }
+    });
+  inFlightOriginsFetch = pending;
+  return pending;
+}
+
 export async function getValidatedOrigins(): Promise<CorsCache> {
   const now = Date.now();
   const isCacheExpired = now - cachedCorsData.timestamp > CACHE_TTL;
   const inErrorCooldown = now - lastFetchError < ERROR_COOLDOWN;
 
   if (isCacheExpired && !inErrorCooldown) {
-    const origins = await fetchAllowedOrigins();
-    cachedCorsData = origins === null
-      ? { origins: [], timestamp: 0, loaded: false }
-      : { origins, timestamp: now, loaded: true };
+    return refreshAllowedOrigins();
   }
 
   return cachedCorsData;
 }
 
 export async function initCorsCache(): Promise<void> {
-  const now = Date.now();
-  const origins = await fetchAllowedOrigins();
-  if (origins === null) {
-    cachedCorsData = { origins: [], timestamp: 0, loaded: false };
-    return;
-  }
-  cachedCorsData = { origins, timestamp: now, loaded: true };
+  lastFetchError = 0;
+  inFlightOriginsFetch = null;
+  await refreshAllowedOrigins();
 }
 
 export async function clearCorsCache(newOrigins?: string[]) {
+  inFlightOriginsFetch = null;
+  lastFetchError = 0;
   if (newOrigins !== undefined && newOrigins !== null) {
     cachedCorsData = { origins: newOrigins, timestamp: Date.now(), loaded: true };
   } else {

@@ -15,6 +15,12 @@ const PERF_ENABLED =
 
 const loadingPackages = new Map<string, { promise: Promise<any>; promote: () => void }>();
 let versionCache: Map<string, string> | null = null;
+let versionCachePromise: Promise<Map<string, string>> | null = null;
+
+export function invalidatePackageVersionCache(): void {
+  versionCache = null;
+  versionCachePromise = null;
+}
 
 export function getGlobalNameForPackage(packageName: string): string {
   return packageName
@@ -68,22 +74,37 @@ function normalizePackageToken(token: string): string {
 
 async function fetchVersionMap(): Promise<Map<string, string>> {
   if (versionCache) return versionCache;
-  try {
-    const filter = JSON.stringify({ type: { _eq: "App" }, isEnabled: { _eq: true } });
-    const res = await fetch(`/api/enfyra_package?filter=${encodeURIComponent(filter)}&fields=name,version`);
-    if (!res.ok) {
-      throw new Error(`Package catalog request failed with ${res.status}`);
+  if (versionCachePromise) return versionCachePromise;
+  let request!: Promise<Map<string, string>>;
+  request = (async () => {
+    try {
+      const filter = JSON.stringify({ type: { _eq: "App" }, isEnabled: { _eq: true } });
+      const res = await fetch(`/api/enfyra_package?filter=${encodeURIComponent(filter)}&fields=name,version`);
+      if (!res.ok) {
+        throw new Error(`Package catalog request failed with ${res.status}`);
+      }
+      const data = await res.json();
+      if (!Array.isArray(data?.data)) {
+        throw new Error("Package catalog returned an invalid response");
+      }
+      const map = new Map<string, string>((data.data || []).map((p: any) => [p.name, p.version]));
+      if (versionCachePromise === request) {
+        versionCache = map;
+      }
+      return map;
+    } catch (error) {
+      if (versionCachePromise === request) {
+        versionCache = null;
+      }
+      throw new Error("Unable to load the App package catalog", { cause: error });
+    } finally {
+      if (versionCachePromise === request) {
+        versionCachePromise = null;
+      }
     }
-    const data = await res.json();
-    if (!Array.isArray(data?.data)) {
-      throw new Error("Package catalog returned an invalid response");
-    }
-    versionCache = new Map((data.data || []).map((p: any) => [p.name, p.version]));
-    return versionCache;
-  } catch (error) {
-    versionCache = null;
-    throw new Error("Unable to load the App package catalog", { cause: error });
-  }
+  })();
+  versionCachePromise = request;
+  return request;
 }
 
 async function loadSinglePackage(
@@ -118,7 +139,7 @@ async function loadSinglePackage(
 
       const response = await fetch(
         `/api/packages?name=${encodeURIComponent(packageName)}${versionParam}${externalsParam}`,
-        { cache: "no-cache" }
+        version ? undefined : { cache: "no-cache" }
       );
       if (!response.ok) {
         throw new Error(`Failed to load package: ${response.statusText}`);

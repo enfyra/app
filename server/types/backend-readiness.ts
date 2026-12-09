@@ -6,4 +6,5 @@ export interface BackendReadinessOptions {
 
 export interface BackendReadinessGate {
   wait(signal?: AbortSignal): Promise<void>;
+  invalidate(): void;
 }

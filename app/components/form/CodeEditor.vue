@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "~/assets/css/codemirror.css";
 import type { PermissionCondition } from "~/types/permissions";
 
 type TestRunConfig = {

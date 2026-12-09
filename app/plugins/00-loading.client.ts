@@ -91,7 +91,7 @@ export default defineNuxtPlugin(async () => {
 
     await nextTick();
     requestAnimationFrame(() => {
-      setTimeout(hideLoading, 150);
+      hideLoading();
     });
   }
 

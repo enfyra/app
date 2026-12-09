@@ -33,6 +33,7 @@ import { FlowStepNode } from '#components';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 import '@vue-flow/minimap/dist/style.css';
+import '~/assets/css/vue-flow.css';
 import type { FlowStep, FlowDefinition, FlowStepAddContext } from '~/types/flow';
 import {
   NODE_SPACING_X, CENTER_Y, START_X, BRANCH_OFFSET_Y,

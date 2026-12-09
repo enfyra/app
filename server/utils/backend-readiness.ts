@@ -30,6 +30,10 @@ function gateFor(baseUrl: string, timeoutMs: number) {
   return gate;
 }
 
+export function invalidateBackendReadiness(): void {
+  backend?.gate.invalidate();
+}
+
 export async function waitForBackend(
   event: H3Event,
   baseUrl: string,
