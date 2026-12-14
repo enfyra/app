@@ -35,11 +35,13 @@ const emit = defineEmits<{
 const formEditorVirtualEmit = inject(FORM_EDITOR_VIRTUAL_EMIT_KEY, null);
 const setDraftError = inject(FORM_EDITOR_DRAFT_ERROR_KEY, null);
 const jsonDraftText = ref<string | null>(null);
+const hasCodeDraftError = ref(false);
 onBeforeUnmount(() => setDraftError?.(props.keyName, null));
 watch(
   () => [props.formData, props.formData[props.keyName]],
   () => {
     jsonDraftText.value = null;
+    hasCodeDraftError.value = false;
     setDraftError?.(props.keyName, null);
   },
 );
@@ -213,8 +215,6 @@ function getComponentConfigByKey(key: string) {
     id: props.fieldId,
     ...userComponentProps,
     class: mergeControlClass(config.componentProps as Record<string, unknown> | undefined),
-
-    ...(hasError && !isSimpleJsonField && { error: props.errors[key] }),
   };
 
   if (finalType === "method-selector") {
@@ -431,25 +431,14 @@ function getComponentConfigByKey(key: string) {
     case "array":
       if (disabled) {
         return {
-          component: UInput,
+          component: resolveComponent("FormCodeEditorLazy"),
           componentProps: {
             ...componentPropsBase,
-            type: "text",
+            readonly: true,
+            testRun: false,
             modelValue: toJsonEditorString(props.formData[key]),
-            "onUpdate:modelValue": (val: string) => {
-              const parsed = tryParseJsonLike(val);
-              const updated = { ...props.errors };
-              if (!parsed.ok) {
-                updated[key] = "Invalid JSON";
-                setDraftError?.(key, 'Invalid JSON');
-                updateErrors(updated);
-                return;
-              }
-              delete updated[key];
-              setDraftError?.(key, null);
-              updateErrors(updated);
-              updateFormData(key, parsed.value);
-            },
+            language: "json",
+            height: config.height || "220px",
           },
           fieldProps: {
             ...fieldProps,
@@ -525,16 +514,17 @@ function getComponentConfigByKey(key: string) {
       };
 
     case "code":
+      const codeLanguage = getCodeLanguage(key);
       if (disabled) {
         return {
-          component: UInput,
+          component: resolveComponent("FormCodeEditorLazy"),
           componentProps: {
             ...componentPropsBase,
-            type: "text",
+            readonly: true,
+            testRun: false,
             modelValue: ensureString(props.formData[key]),
-            "onUpdate:modelValue": (val: string) => {
-              updateFormData(key, val);
-            },
+            language: codeLanguage,
+            height: config.height || "220px",
           },
           fieldProps: {
             ...fieldProps,
@@ -543,7 +533,6 @@ function getComponentConfigByKey(key: string) {
         };
       }
 
-      const codeLanguage = getCodeLanguage(key);
       return {
         component: resolveComponent("FormCodeEditorLazy"),
         componentProps: {
@@ -557,17 +546,23 @@ function getComponentConfigByKey(key: string) {
             updateFormData(key, val);
           },
           onDiagnostics: (diags: any[]) => {
+            const errorDiags = (diags || []).filter((d: any) => d.severity === 'error');
             const updated = { ...props.errors };
-            if (diags?.length > 0) {
-              const errorMessages = diags
-                .filter((d: any) => d.severity === 'error')
-                .map((d: any) => d.message)
-                .join('; ');
-              updated[key] = errorMessages || "Code syntax error";
-            } else {
-              delete updated[key];
+            if (errorDiags.length > 0) {
+              const errorMessages = errorDiags.map((d: any) => d.message).join('; ');
+              const msg = errorMessages || "Code syntax error";
+              hasCodeDraftError.value = true;
+              setDraftError?.(key, msg);
+              updated[key] = msg;
+              updateErrors(updated);
+              return;
             }
-            updateErrors(updated);
+            if (hasCodeDraftError.value) {
+              hasCodeDraftError.value = false;
+              setDraftError?.(key, null);
+              delete updated[key];
+              updateErrors(updated);
+            }
           },
           ...(hasError && { error: props.errors[key] }),
         },
@@ -591,7 +586,6 @@ function getComponentConfigByKey(key: string) {
           emptyMessage: config.emptyMessage,
           normalizeOrigin: config.normalizeOrigin === true,
           monospace: config.monospace === true,
-          ...(hasError && { error: props.errors[key] }),
         },
         fieldProps,
       };
@@ -600,15 +594,14 @@ function getComponentConfigByKey(key: string) {
       
       if (disabled) {
         return {
-          component: UInput,
+          component: UTextarea,
           componentProps: {
             ...componentPropsBase,
-            type: "text",
+            readonly: true,
+            rows: 4,
+            autoresize: true,
             class: `${componentPropsBase.class} bg-[var(--surface-muted)]`.trim(),
             modelValue: ensureString(props.formData[key]),
-            "onUpdate:modelValue": (val: string) => {
-              updateFormData(key, val);
-            },
           },
           fieldProps: {
             ...fieldProps,

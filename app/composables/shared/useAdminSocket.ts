@@ -39,6 +39,7 @@ let runtimeMonitorConsumers = 0;
 export const activeReloads = ref<ActiveReload[]>([]);
 export const reloadDoneCountdown = ref(0);
 export const reloadFailureMessage = ref<string | null>(null);
+export const reloadTimeoutMessage = ref<string | null>(null);
 export const redisAdminOverview = ref<RedisAdminOverview | null>(null);
 export const redisAdminOverviewUpdatedAt = ref<number | null>(null);
 export const redisAdminKeyChange = ref<any | null>(null);
@@ -48,7 +49,8 @@ const showReloadBannerRef = computed(
   () =>
     activeReloads.value.length > 0 ||
     reloadDoneCountdown.value > 0 ||
-    reloadFailureMessage.value !== null,
+    reloadFailureMessage.value !== null ||
+    reloadTimeoutMessage.value !== null,
 );
 const reloadLabelsRef = computed(() =>
   activeReloads.value.map((r) => runtimeCacheFlowLabel(r.flow)),
@@ -109,7 +111,10 @@ function pruneStaleReloads() {
   if (activeReloads.value.length === 0) {
     stopStaleReloadPruner();
     if (before > 0) {
-      startDoneCountdown();
+      reloadDoneCountdown.value = 0;
+      clearReloadTimers();
+      reloadTimeoutMessage.value =
+        'Reload timed out. Check Admin Logs or refresh the page.';
     }
   }
 }
@@ -123,6 +128,7 @@ export function dismissReloadBanner() {
   activeReloads.value = [];
   reloadDoneCountdown.value = 0;
   reloadFailureMessage.value = null;
+  reloadTimeoutMessage.value = null;
   clearReloadTimers();
   stopStaleReloadPruner();
 }
@@ -133,6 +139,7 @@ export function markReloadFailed(key: string) {
     stopStaleReloadPruner();
   }
   reloadDoneCountdown.value = 0;
+  reloadTimeoutMessage.value = null;
   clearReloadTimers();
   reloadFailureMessage.value =
     'The saved configuration was not activated. Check Admin Logs before continuing.';
@@ -201,6 +208,7 @@ export function useAdminSocket() {
 
       if (data.status === 'pending') {
         reloadDoneCountdown.value = 0;
+        reloadTimeoutMessage.value = null;
         clearReloadTimers();
         if (!activeReloads.value.some((r) => r.key === key)) {
           activeReloads.value = [
@@ -265,6 +273,7 @@ export function useAdminSocket() {
 
         if (activeReloads.value.length === 0) {
           stopStaleReloadPruner();
+          reloadTimeoutMessage.value = null;
           startDoneCountdown();
         }
       }

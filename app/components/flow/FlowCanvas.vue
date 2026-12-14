@@ -81,6 +81,16 @@ function getTriggerInfo(flow: any): string {
     .join(' · ') || 'Code trigger only';
 }
 
+function getStepIdentity(step: any): string {
+  const raw = step?.id ?? step?._id;
+  return raw !== undefined && raw !== null ? String(raw) : String(step?.key ?? '');
+}
+
+function getStepParentIdentity(step: any): string | null {
+  const raw = step?.parentId ?? step?.parent?.id ?? step?.parent?._id ?? null;
+  return raw !== undefined && raw !== null && raw !== '' ? String(raw) : null;
+}
+
 const nodeTypes = markRaw({
   flowStep: markRaw({
     props: ['data', 'id', 'selected'],
@@ -96,7 +106,7 @@ const nodeTypes = markRaw({
             emit('selectStep', null);
           } else {
             const step = props.steps.find(s =>
-              String(s.id) === String(nodeProps.data.stepId) || s.key === nodeProps.data.label
+              getStepIdentity(s) === String(nodeProps.data.stepId) || s.key === nodeProps.data.label
             );
             if (step) emit('selectStep', step);
           }
@@ -125,12 +135,13 @@ function getStepExecStatus(stepKey: string): 'completed' | 'failed' | 'running' 
 }
 
 function makeStepNode(step: any, x: number, y: number, isFirst = false, isLast = false) {
+  const stepId = getStepIdentity(step);
   return {
-    id: `step-${step.id}`,
+    id: `step-${stepId}`,
     type: 'flowStep',
     position: { x, y },
     data: {
-      stepId: step.id,
+      stepId: step?.id ?? step?._id ?? stepId,
       label: step.key,
       stepType: step.type,
       timeout: step.timeout,
@@ -138,7 +149,7 @@ function makeStepNode(step: any, x: number, y: number, isFirst = false, isLast =
       retryAttempts: step.retryAttempts,
       enabled: step.isEnabled !== false,
       branch: step.branch || null,
-      parentId: step.parentId || step.parent?.id || null,
+      parentId: getStepParentIdentity(step),
       execStatus: getStepExecStatus(step.key),
       execError: props.executionOverlay?.status === 'failed' && props.executionOverlay?.currentStep === step.key ? props.executionOverlay?.error?.message : null,
       isFirst,
@@ -149,18 +160,174 @@ function makeStepNode(step: any, x: number, y: number, isFirst = false, isLast =
   };
 }
 
-const nodes = computed(() => {
-  const result: any[] = [];
-  let currentX = START_X;
-  const sorted = [...props.steps].sort((a, b) => (a.stepOrder || 0) - (b.stepOrder || 0));
-  const rootSteps = sorted.filter((s) => !s.parentId && !s.parent?.id);
-  const getChildren = (parentId: any, branch: string) =>
-    sorted.filter((s) => (String(s.parentId || s.parent?.id || '') === String(parentId)) && s.branch === branch);
+interface BranchMetrics {
+  widthSlots: number;
+  upUnits: number;
+  downUnits: number;
+}
 
-  result.push({
+const graphLayout = computed(() => {
+  const sorted = [...props.steps].sort((a, b) => (a.stepOrder || 0) - (b.stepOrder || 0));
+  const rootSteps = sorted.filter((s) => !getStepParentIdentity(s));
+  const getChildren = (parentId: string, branch: string) =>
+    sorted.filter((s) => getStepParentIdentity(s) === parentId && s.branch === branch);
+
+  function measureSequence(sequence: any[], visited: Set<string>): BranchMetrics {
+    let widthSlots = 0;
+    let upUnits = 0;
+    let downUnits = 0;
+
+    for (const step of sequence) {
+      if (!step) continue;
+      const stepId = getStepIdentity(step);
+      if (visited.has(stepId)) continue;
+      visited.add(stepId);
+      widthSlots += 1;
+
+      if (step.type === 'condition') {
+        const trueMetrics = measureSequence(getChildren(stepId, 'true'), new Set(visited));
+        const falseMetrics = measureSequence(getChildren(stepId, 'false'), new Set(visited));
+        const branchWidth = Math.max(trueMetrics.widthSlots + 1, falseMetrics.widthSlots + 1);
+        widthSlots += branchWidth;
+        upUnits = Math.max(upUnits, 1 + trueMetrics.downUnits + trueMetrics.upUnits);
+        downUnits = Math.max(downUnits, 1 + falseMetrics.upUnits + falseMetrics.downUnits);
+      }
+    }
+
+    return { widthSlots, upUnits, downUnits };
+  }
+
+  const outNodes: any[] = [];
+  const outEdges: any[] = [];
+  const executing = props.executionOverlay?.status === 'running';
+  const layoutVisited = new Set<string>();
+
+  function layoutSequence(
+    sequence: any[],
+    startX: number,
+    centerY: number,
+    tailTargetId: string,
+    tailAddContext: FlowStepAddContext | undefined,
+    edgeColorStyle: Record<string, any>,
+    edgeDashedStyle: Record<string, any>,
+    firstEdgeLabel?: string,
+    firstEdgeLabelStyle?: Record<string, any>,
+    initialSourceId?: string,
+  ): number {
+    let currentX = startX;
+    let prevNodeId = initialSourceId ?? null;
+    const renderableSteps = sequence.filter((s) => {
+      if (!s) return false;
+      const id = getStepIdentity(s);
+      if (layoutVisited.has(id)) return false;
+      layoutVisited.add(id);
+      return true;
+    });
+
+    for (let idx = 0; idx < renderableSteps.length; idx++) {
+      const step = renderableSteps[idx];
+      const stepId = getStepIdentity(step);
+      const stepNodeId = `step-${stepId}`;
+      outNodes.push(makeStepNode(step, currentX, centerY, idx === 0, idx === renderableSteps.length - 1));
+
+      if (prevNodeId) {
+        outEdges.push({
+          id: `edge-${prevNodeId}-${stepNodeId}`,
+          source: prevNodeId,
+          target: stepNodeId,
+          type: 'smoothstep',
+          animated: executing,
+          ...(idx === 0 && firstEdgeLabel ? {
+            label: firstEdgeLabel,
+            labelStyle: firstEdgeLabelStyle,
+            labelBgStyle: { fill: 'var(--surface-default)', fillOpacity: 0.9 },
+          } : {}),
+          style: edgeColorStyle,
+        });
+      }
+
+      currentX += NODE_SPACING_X;
+
+      if (step.type === 'condition') {
+        const trueChildren = getChildren(stepId, 'true');
+        const falseChildren = getChildren(stepId, 'false');
+        const trueMetrics = measureSequence(trueChildren, new Set(layoutVisited));
+        const falseMetrics = measureSequence(falseChildren, new Set(layoutVisited));
+
+        const trueBranchY = centerY - (1 + trueMetrics.downUnits) * BRANCH_OFFSET_Y;
+        const falseBranchY = centerY + (1 + falseMetrics.upUnits) * BRANCH_OFFSET_Y;
+
+        const trueLastOrder = trueChildren.length > 0 ? trueChildren[trueChildren.length - 1]!.stepOrder : 0;
+        const falseLastOrder = falseChildren.length > 0 ? falseChildren[falseChildren.length - 1]!.stepOrder : 0;
+
+        const trueEndX = layoutSequence(
+          trueChildren,
+          currentX,
+          trueBranchY,
+          `add-true-${stepId}`,
+          { parentId: step?.id ?? step?._id ?? stepId, branch: 'true', afterOrder: trueLastOrder },
+          EDGE_STYLE_TRUE,
+          EDGE_STYLE_TRUE_DASHED,
+          'true',
+          EDGE_LABEL_STYLE_TRUE,
+          stepNodeId,
+        );
+
+        const falseEndX = layoutSequence(
+          falseChildren,
+          currentX,
+          falseBranchY,
+          `add-false-${stepId}`,
+          { parentId: step?.id ?? step?._id ?? stepId, branch: 'false', afterOrder: falseLastOrder },
+          EDGE_STYLE_FALSE,
+          EDGE_STYLE_FALSE_DASHED,
+          'false',
+          EDGE_LABEL_STYLE_FALSE,
+          stepNodeId,
+        );
+
+        currentX = Math.max(trueEndX, falseEndX);
+      }
+
+      prevNodeId = stepNodeId;
+    }
+
+    outNodes.push({
+      id: tailTargetId,
+      type: 'flowStep',
+      position: { x: currentX, y: centerY },
+      data: {
+        label: 'Add step',
+        stepType: 'add',
+        ...(tailAddContext ? { _addContext: tailAddContext } : {}),
+      },
+      draggable: false,
+      selectable: true,
+    });
+
+    if (prevNodeId) {
+      outEdges.push({
+        id: `edge-${prevNodeId}-${tailTargetId}`,
+        source: prevNodeId,
+        target: tailTargetId,
+        type: 'smoothstep',
+        animated: false,
+        ...(renderableSteps.length === 0 && firstEdgeLabel ? {
+          label: firstEdgeLabel,
+          labelStyle: firstEdgeLabelStyle,
+          labelBgStyle: { fill: 'var(--surface-default)', fillOpacity: 0.9 },
+        } : {}),
+        style: tailAddContext ? edgeDashedStyle : { ...EDGE_STYLE_DEFAULT, strokeDasharray: '6 4' },
+      });
+    }
+
+    return currentX + NODE_SPACING_X;
+  }
+
+  outNodes.push({
     id: 'trigger',
     type: 'flowStep',
-    position: { x: currentX, y: CENTER_Y },
+    position: { x: START_X, y: CENTER_Y },
     data: {
       label: 'TRIGGER',
       stepType: 'trigger',
@@ -169,130 +336,25 @@ const nodes = computed(() => {
     draggable: false,
     selectable: true,
   });
-  currentX += NODE_SPACING_X;
 
-  for (let ri = 0; ri < rootSteps.length; ri++) {
-    const step = rootSteps[ri];
-    if (!step) continue;
-    result.push(makeStepNode(step, currentX, CENTER_Y, ri === 0, ri === rootSteps.length - 1));
-    currentX += NODE_SPACING_X;
+  layoutSequence(
+    rootSteps,
+    START_X + NODE_SPACING_X,
+    CENTER_Y,
+    'add-step',
+    undefined,
+    EDGE_STYLE_DEFAULT,
+    EDGE_STYLE_DEFAULT,
+    undefined,
+    undefined,
+    'trigger',
+  );
 
-    if (step.type === 'condition') {
-      const trueChildren = getChildren(step.id, 'true');
-      const falseChildren = getChildren(step.id, 'false');
-
-      let trueX = currentX;
-      const trueBranchY = CENTER_Y - BRANCH_OFFSET_Y;
-      for (let ti = 0; ti < trueChildren.length; ti++) {
-        result.push(makeStepNode(trueChildren[ti], trueX, trueBranchY, ti === 0, ti === trueChildren.length - 1));
-        trueX += NODE_SPACING_X;
-      }
-      const trueLastOrder = trueChildren.length > 0 ? trueChildren[trueChildren.length - 1]!.stepOrder : 0;
-      result.push({
-        id: `add-true-${step.id}`,
-        type: 'flowStep',
-        position: { x: trueX, y: trueBranchY },
-        data: { label: 'Add step', stepType: 'add', _addContext: { parentId: step.id, branch: 'true', afterOrder: trueLastOrder } },
-        draggable: false, selectable: true,
-      });
-
-      let falseX = currentX;
-      const falseBranchY = CENTER_Y + BRANCH_OFFSET_Y;
-      for (let fi = 0; fi < falseChildren.length; fi++) {
-        result.push(makeStepNode(falseChildren[fi], falseX, falseBranchY, fi === 0, fi === falseChildren.length - 1));
-        falseX += NODE_SPACING_X;
-      }
-      const falseLastOrder = falseChildren.length > 0 ? falseChildren[falseChildren.length - 1]!.stepOrder : 0;
-      result.push({
-        id: `add-false-${step.id}`,
-        type: 'flowStep',
-        position: { x: falseX, y: falseBranchY },
-        data: { label: 'Add step', stepType: 'add', _addContext: { parentId: step.id, branch: 'false', afterOrder: falseLastOrder } },
-        draggable: false, selectable: true,
-      });
-
-      const maxBranchWidth = Math.max(trueChildren.length + 1, falseChildren.length + 1);
-      currentX += maxBranchWidth * NODE_SPACING_X;
-    }
-  }
-
-  result.push({
-    id: 'add-step',
-    type: 'flowStep',
-    position: { x: currentX, y: CENTER_Y },
-    data: { label: 'Add step', stepType: 'add' },
-    draggable: false,
-    selectable: true,
-  });
-
-  return result;
+  return { nodes: outNodes, edges: outEdges };
 });
 
-const isExecuting = computed(() => props.executionOverlay?.status === 'running');
-
-const edges = computed(() => {
-  const result: any[] = [];
-  const sorted = [...props.steps].sort((a, b) => (a.stepOrder || 0) - (b.stepOrder || 0));
-  const rootSteps = sorted.filter((s) => !s.parentId && !s.parent?.id);
-  const getChildren = (parentId: any, branch: string) =>
-    sorted.filter((s) => (String(s.parentId || s.parent?.id || '') === String(parentId)) && s.branch === branch);
-
-  let prevNodeId = 'trigger';
-
-  for (const step of rootSteps) {
-    const stepNodeId = `step-${step.id}`;
-
-    result.push({
-      id: `edge-${prevNodeId}-${stepNodeId}`,
-      source: prevNodeId,
-      target: stepNodeId,
-      type: 'smoothstep',
-      animated: isExecuting.value,
-      style: EDGE_STYLE_DEFAULT,
-    });
-
-    if (step.type === 'condition') {
-      const trueChildren = getChildren(step.id, 'true');
-      const falseChildren = getChildren(step.id, 'false');
-
-      const trueAddId = `add-true-${step.id}`;
-      const falseAddId = `add-false-${step.id}`;
-
-      if (trueChildren.length > 0 && trueChildren[0]) {
-        result.push({ id: `edge-${stepNodeId}-true-${trueChildren[0]!.id}`, source: stepNodeId, target: `step-${trueChildren[0]!.id}`, type: 'smoothstep', animated: isExecuting.value, label: 'true', labelStyle: EDGE_LABEL_STYLE_TRUE, labelBgStyle: { fill: 'var(--surface-default)', fillOpacity: 0.9 }, style: EDGE_STYLE_TRUE });
-        for (let i = 0; i < trueChildren.length - 1; i++) {
-          result.push({ id: `edge-true-${trueChildren[i]!.id}-${trueChildren[i + 1]!.id}`, source: `step-${trueChildren[i]!.id}`, target: `step-${trueChildren[i + 1]!.id}`, type: 'smoothstep', animated: isExecuting.value, style: EDGE_STYLE_TRUE });
-        }
-        result.push({ id: `edge-true-last-${step.id}`, source: `step-${trueChildren[trueChildren.length - 1]!.id}`, target: trueAddId, type: 'smoothstep', animated: false, style: EDGE_STYLE_TRUE_DASHED });
-      } else {
-        result.push({ id: `edge-${stepNodeId}-true-add`, source: stepNodeId, target: trueAddId, type: 'smoothstep', animated: false, label: 'true', labelStyle: EDGE_LABEL_STYLE_TRUE, labelBgStyle: { fill: 'var(--surface-default)', fillOpacity: 0.9 }, style: EDGE_STYLE_TRUE_DASHED });
-      }
-
-      if (falseChildren.length > 0 && falseChildren[0]) {
-        result.push({ id: `edge-${stepNodeId}-false-${falseChildren[0]!.id}`, source: stepNodeId, target: `step-${falseChildren[0]!.id}`, type: 'smoothstep', animated: isExecuting.value, label: 'false', labelStyle: EDGE_LABEL_STYLE_FALSE, labelBgStyle: { fill: 'var(--surface-default)', fillOpacity: 0.9 }, style: EDGE_STYLE_FALSE });
-        for (let i = 0; i < falseChildren.length - 1; i++) {
-          result.push({ id: `edge-false-${falseChildren[i]!.id}-${falseChildren[i + 1]!.id}`, source: `step-${falseChildren[i]!.id}`, target: `step-${falseChildren[i + 1]!.id}`, type: 'smoothstep', animated: isExecuting.value, style: EDGE_STYLE_FALSE });
-        }
-        result.push({ id: `edge-false-last-${step.id}`, source: `step-${falseChildren[falseChildren.length - 1]!.id}`, target: falseAddId, type: 'smoothstep', animated: false, style: EDGE_STYLE_FALSE_DASHED });
-      } else {
-        result.push({ id: `edge-${stepNodeId}-false-add`, source: stepNodeId, target: falseAddId, type: 'smoothstep', animated: false, label: 'false', labelStyle: EDGE_LABEL_STYLE_FALSE, labelBgStyle: { fill: 'var(--surface-default)', fillOpacity: 0.9 }, style: EDGE_STYLE_FALSE_DASHED });
-      }
-    }
-
-    prevNodeId = stepNodeId;
-  }
-
-  result.push({
-    id: `edge-${prevNodeId}-add`,
-    source: prevNodeId,
-    target: 'add-step',
-    type: 'smoothstep',
-    animated: false,
-    style: { ...EDGE_STYLE_DEFAULT, strokeDasharray: '6 4' },
-  });
-
-  return result;
-});
+const nodes = computed(() => graphLayout.value.nodes);
+const edges = computed(() => graphLayout.value.edges);
 
 async function fitCanvas() {
   await nextTick();

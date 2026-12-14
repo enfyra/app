@@ -220,7 +220,6 @@ const {
   execute: executeSearch,
   cancel: cancelSearch,
 } = useApi<FeatureCollection<NpmPackage>>("/npm-search", {
-  immediate: false,
   query: computed(() => ({
     q: searchTerm.value,
   })),

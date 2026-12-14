@@ -211,10 +211,10 @@ export function detectPackages(code: string): string[] {
     }
   }
 
-  const variablePattern = /const\s+(\w+)\s*=\s*(?:await\s+)?getPackages\(\)/;
-  const variableMatch = code.match(variablePattern);
-  if (variableMatch && variableMatch[1]) {
+  const variablePattern = /(?:const|let|var)\s+(\w+)\s*=\s*(?:await\s+)?getPackages\(\)/g;
+  for (const variableMatch of code.matchAll(variablePattern)) {
     const varName = variableMatch[1];
+    if (!varName) continue;
 
     const accessPattern = new RegExp(
       `${varName}\\[(['"])([\\w./-]+)\\1\\]|${varName}\\.([\\w-]+)`,

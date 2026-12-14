@@ -273,8 +273,8 @@ provide(FORM_EDITOR_DRAFT_ERROR_KEY, (key, error) => {
 });
 const formChanges = useFormChanges();
 const originalData = ref<Record<string, any>>({});
-
 const formEditorRegistry = useFormEditorRegistry();
+let unregisterFormEditor: (() => void) | null = null;
 
 const currentRecordIdRef = computed(() =>
   props.currentRecordId ?? (effectiveMode.value === 'update' ? modelRecordId.value : null),
@@ -611,11 +611,24 @@ function confirmChanges() {
 }
 
 onMounted(() => {
-  formEditorRegistry.value = { validateAllUniqueFields, confirmChanges, getUniqueFieldsNeedingCheck, getDraftErrors: () => ({ ...draftErrors.value }) };
+  const actions: FormEditorActions = {
+    validateAllUniqueFields,
+    confirmChanges,
+    getUniqueFieldsNeedingCheck,
+    getDraftErrors: () => ({ ...draftErrors.value }),
+  };
+  if (typeof formEditorRegistry.register === 'function') {
+    unregisterFormEditor = formEditorRegistry.register(actions, props.tableName);
+  } else {
+    formEditorRegistry.value = actions;
+  }
 });
 
 onUnmounted(() => {
-  if (formEditorRegistry.value?.validateAllUniqueFields === validateAllUniqueFields) {
+  if (unregisterFormEditor) {
+    unregisterFormEditor();
+    unregisterFormEditor = null;
+  } else if (formEditorRegistry.value?.validateAllUniqueFields === validateAllUniqueFields) {
     formEditorRegistry.value = null;
   }
 });

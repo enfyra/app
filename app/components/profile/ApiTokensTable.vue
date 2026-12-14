@@ -277,8 +277,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div>
     <DataTable
+      :bordered="false"
+      :sync-url-page="props.active"
       header-name="API tokens"
       header-description="Create long-lived tokens for MCP servers and external API clients."
       v-model:page="page"

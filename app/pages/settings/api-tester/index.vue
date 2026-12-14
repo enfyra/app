@@ -1,8 +1,10 @@
 <template>
   <div class="space-y-6">
-    <CommonPanel v-model="activeScope" :sections="routeSections">
+    <CommonPanel v-model="activeScope" :sections="routeSections" body-class="!p-0">
       <template v-for="section in routeSections" :key="section.value" #[section.value]>
     <DataTableSettingsTable
+      :bordered="false"
+      :sync-url-page="activeScope === section.value"
       header-name="Routes"
       v-model:page="page"
       :data="visibleRoutes"
@@ -134,15 +136,11 @@ const routeSections = computed(() => [
     label: 'Your Routes',
     value: 'custom',
     icon: 'lucide:route',
-    title: 'API Tester',
-    description: 'Select a custom route to test its endpoints and inspect responses',
   },
   {
     label: 'System Routes',
     value: 'system',
     icon: 'lucide:settings',
-    title: 'API Tester',
-    description: 'Select a system route to test its endpoints and inspect responses',
   },
 ]);
 

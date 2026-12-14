@@ -4,7 +4,7 @@
       v-for="option in options"
       :key="option.value"
       :class="[
-        'relative rounded-xl border p-4 cursor-pointer transition-colors transition-border-color',
+        'relative rounded-xl border p-4 cursor-pointer transition-colors',
         modelValue === option.value
           ? option.activeClass
           : 'border-transparent surface-muted hover:border-[var(--border-default)]',
@@ -39,7 +39,7 @@
             :name="option.icon"
             :class="[
               'w-5 h-5',
-              modelValue === option.value ? 'text-white' : 'text-[var(--text-tertiary)]',
+              modelValue === option.value ? 'text-current' : 'text-[var(--text-tertiary)]',
             ]"
           />
         </div>
@@ -81,7 +81,7 @@ const options = [
     icon: 'lucide:shield-check',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'All rules and sub-guards must pass. If any one fails, the request is blocked.',
   },
   {
@@ -90,7 +90,7 @@ const options = [
     icon: 'lucide:split',
     activeClass: 'eapp-status-info-soft',
     checkColor: 'eapp-status-info-text',
-    iconBg: 'bg-[var(--status-info-base)]',
+    iconBg: 'bg-[var(--action-info-bg)] text-[var(--action-info-text)]',
     description: 'At least one rule or sub-guard must pass. The request is blocked only if all fail.',
   },
 ];

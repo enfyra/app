@@ -1,7 +1,7 @@
 
-import type { EffectScope } from "vue";
+import { effectScope, type EffectScope } from "vue";
 
-let pageHeaderRouteWatcherScope: EffectScope | null = null;
+const pageHeaderWatcherScopes = new WeakMap<object, EffectScope>();
 
 export interface PageHeaderStat {
   label: string;
@@ -13,12 +13,12 @@ export interface PageHeaderConfig {
   description?: string;
   stats?: PageHeaderStat[];
   variant?: "default" | "minimal" | "stats-focus";
-  gradient?: "purple" | "blue" | "cyan" | "none";
   leadingIcon?: string;
   hideLeadingIcon?: boolean;
 }
 
 export const usePageHeaderRegistry = () => {
+  const nuxtApp = useNuxtApp();
   const route = useRoute();
   const ownerUid = getCurrentInstance()?.uid;
 
@@ -68,9 +68,10 @@ export const usePageHeaderRegistry = () => {
 
   const hasPageHeader = computed(() => pageHeaderConfig.value !== null);
 
-  if (import.meta.client && !pageHeaderRouteWatcherScope) {
-    pageHeaderRouteWatcherScope = effectScope(true);
-    pageHeaderRouteWatcherScope.run(() => {
+  if (import.meta.client && !pageHeaderWatcherScopes.has(nuxtApp)) {
+    const scope = effectScope(true);
+    pageHeaderWatcherScopes.set(nuxtApp, scope);
+    scope.run(() => {
       watch(
         () => route.path,
         (newPath) => {

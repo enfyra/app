@@ -1,4 +1,48 @@
+import { getCurrentInstance } from 'vue'
+
 type NotifyType = 'success' | 'error' | 'warning' | 'info'
+type ToastController = ReturnType<typeof useToast>
+type ToastRecord = Record<string, any>
+
+const toastByApp = new WeakMap<object, ToastController>()
+
+function createFallbackToastController(): ToastController {
+  const nuxtApp = tryUseNuxtApp()
+  const rawToasts = nuxtApp ? useState<ToastRecord[]>('toasts', () => []) : ref<ToastRecord[]>([])
+  const toasts = rawToasts as unknown as ToastController['toasts']
+  const add: ToastController['add'] = (toast) => {
+    const id = toast.id ?? `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
+    const body = { id, open: true, ...toast } as ToastRecord
+    rawToasts.value = [...rawToasts.value.filter(t => t.id !== id), body].slice(-5)
+    return body as ReturnType<ToastController['add']>
+  }
+  const update: ToastController['update'] = (id, toast) => {
+    const index = rawToasts.value.findIndex(t => t.id === id)
+    if (index === -1) return
+    rawToasts.value = rawToasts.value.map((t, i) => (i === index ? { ...t, ...toast, open: true } : t))
+  }
+  const remove: ToastController['remove'] = (id) => {
+    rawToasts.value = rawToasts.value.filter(t => t.id !== id)
+  }
+  const clear: ToastController['clear'] = () => {
+    rawToasts.value = []
+  }
+  return { toasts, add, update, remove, clear }
+}
+
+function resolveToast(): ToastController {
+  const nuxtApp = tryUseNuxtApp()
+  if (getCurrentInstance()) {
+    const toast = useToast()
+    if (nuxtApp) toastByApp.set(nuxtApp, toast)
+    return toast
+  }
+  if (nuxtApp) {
+    const cached = toastByApp.get(nuxtApp)
+    if (cached) return cached
+  }
+  return createFallbackToastController()
+}
 
 const notifyConfig = {
   success: {
@@ -24,7 +68,8 @@ const notifyConfig = {
 } as const
 
 export function useNotify() {
-  const toast = useToast()
+  const initialToast = getCurrentInstance() ? resolveToast() : null
+  const getToast = () => initialToast ?? resolveToast()
 
   function hasOpenOverlay() {
     if (document.querySelector('[data-vaul-overlay]')) return true
@@ -66,7 +111,7 @@ export function useNotify() {
     await nextTick()
     await waitForCleanBody()
     const config = notifyConfig[type]
-    toast.add({
+    getToast().add({
       title,
       ...(description === undefined ? {} : { description }),
       icon: config.icon,
@@ -95,18 +140,21 @@ export function useNotify() {
   }
 
   function dismiss() {
+    const toast = getToast()
     toast.toasts.value[0]?.id && toast.remove(toast.toasts.value[0].id)
   }
 
+  const fallbackState = initialToast ? initialToast.toasts : resolveToast().toasts
+
   return {
-    current: computed(() => toast.toasts.value[0] ?? null),
-    toasts: toast.toasts,
+    current: computed(() => getToast().toasts.value[0] ?? null),
+    toasts: fallbackState,
     show,
     success,
     error,
     warning,
     info,
     dismiss,
-    clear: toast.clear,
+    clear: () => getToast().clear(),
   }
 }

@@ -48,6 +48,16 @@ export function parseFieldArrayValue(
   if (typeof modelValue !== "string") return [];
   try {
     if (modelValue.startsWith("[") && modelValue.endsWith("]")) {
+      try {
+        const parsed = JSON.parse(modelValue);
+        if (Array.isArray(parsed)) {
+          return parsed
+            .map((item) => String(item).trim())
+            .filter((item) => item.length > 0);
+        }
+      } catch {
+      }
+
       const content = modelValue.slice(1, -1);
       if (!content.trim()) return [];
 

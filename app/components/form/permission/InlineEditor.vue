@@ -6,11 +6,11 @@
       :disabled="props.disabled"
       :model-value="displayValue"
       :placeholder="placeholder"
-      @click="showModal = true"
+      @click="!props.disabled && (showModal = true)"
       class="w-full"
       :ui="{
         root: 'lg:hover:!bg-muted/50 lg:hover:!border-primary/50 transition-colors',
-        base: 'transition-colors duration-[var(--duration-fast)] !cursor-pointer',
+        base: `transition-colors duration-[var(--duration-fast)] ${props.disabled ? 'cursor-not-allowed' : '!cursor-pointer'}`,
       }"
     >
       <template #leading>
@@ -45,6 +45,7 @@
           <FormPermissionSelector
             :permission-groups="localFormPermissionGroups"
             :allow-all="localAllowAll"
+            :disabled="props.disabled"
             @update="updateLocalPermissionGroups"
           />
         </template>
@@ -130,20 +131,19 @@ watch(
   () => showModal.value,
   (isOpen) => {
     if (isOpen) {
-      
       hasApplied.value = false;
-      
+      localAllowAll.value = props.modelValue?.allowAll === true;
       originalPermissionGroups.value = JSON.parse(
         JSON.stringify(permissionGroups.value)
       );
-      localFormPermissionGroups.value = JSON.parse(
-        JSON.stringify(permissionGroups.value)
-      );
+      localFormPermissionGroups.value = localAllowAll.value
+        ? []
+        : JSON.parse(JSON.stringify(permissionGroups.value));
     } else if (!hasApplied.value) {
-
-      localFormPermissionGroups.value = JSON.parse(
-        JSON.stringify(originalPermissionGroups.value)
-      );
+      localAllowAll.value = props.modelValue?.allowAll === true;
+      localFormPermissionGroups.value = localAllowAll.value
+        ? []
+        : JSON.parse(JSON.stringify(originalPermissionGroups.value));
     }
   }
 );
@@ -152,29 +152,13 @@ watch(
   permissionGroups,
   (newGroups) => {
     if (!showModal.value) {
-      
       originalPermissionGroups.value = JSON.parse(JSON.stringify(newGroups));
       localFormPermissionGroups.value = JSON.parse(JSON.stringify(newGroups));
-      
       localAllowAll.value = props.modelValue?.allowAll === true;
     }
   },
   { immediate: true, deep: true }
 );
-
-watch(showModal, (isOpen) => {
-  if (isOpen) {
-    
-    hasApplied.value = false;
-    
-    localAllowAll.value = props.modelValue?.allowAll === true;
-    if (localAllowAll.value) {
-      localFormPermissionGroups.value = [];
-    } else {
-      localFormPermissionGroups.value = [...permissionGroups.value];
-    }
-  }
-});
 
 function updateModelValue() {
   const groups = localFormPermissionGroups.value

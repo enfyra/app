@@ -11,8 +11,8 @@ const props = withDefaults(defineProps<{
 });
 
 const { checkPermissionCondition } = usePermissions();
-const { isMobile, isTablet } = useScreen();
-const hideLabel = computed(() => isMobile.value || isTablet.value);
+const { isMobile } = useScreen();
+const hideLabel = computed(() => isMobile.value);
 
 const visibleActions = computed(() => props.actions.filter(action =>
   (action.side ?? 'right') === props.side &&
@@ -24,9 +24,6 @@ function runAction(action: HeaderAction) {
   if (unref(action.disabled) || unref(action.loading)) return undefined;
   if (action.submit) return action.submit();
   if (action.onClick) return action.onClick();
-  const to = unref(action.to);
-  const replace = unref(action.replace);
-  if (to) return navigateTo(to, replace === undefined ? {} : { replace });
   return undefined;
 }
 </script>
@@ -50,6 +47,7 @@ function runAction(action: HeaderAction) {
           :square="isHeaderActionIconOnly(action, hideLabel)"
           :class="getHeaderActionButtonClass(action, hideLabel, true)"
           :aria-label="action.ariaLabel || unref(action.label) || action.id"
+          :title="hideLabel ? (action.ariaLabel || unref(action.label) || action.id) : undefined"
           @click="runAction(action)"
         />
       </PermissionGate>

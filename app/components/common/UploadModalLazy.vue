@@ -19,7 +19,11 @@
         @update:model-value="(value) => emit('update:modelValue', value)"
         @upload="(files) => emit('upload', files)"
         @error="(message) => emit('error', message)"
-      />
+      >
+        <template v-for="(_, name) in $slots" #[name]="slotProps">
+          <slot :name="name" v-bind="slotProps ?? {}" />
+        </template>
+      </UploadModal>
       <template #fallback>
         <div class="flex items-center justify-center p-8">
           <div class="flex items-center gap-3">

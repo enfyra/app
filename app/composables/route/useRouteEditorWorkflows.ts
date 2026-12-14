@@ -56,7 +56,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       filter: options.routeId.value ? { route: { [getIdFieldName()]: { _eq: options.routeId.value } } } : undefined,
     })),
     errorContext: "Fetch Handlers",
-    immediate: false,
   });
 
   const {
@@ -70,7 +69,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       sort: ["priority"],
     })),
     errorContext: "Fetch Pre-Hooks",
-    immediate: false,
   });
 
   const {
@@ -84,7 +82,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       sort: ["priority"],
     })),
     errorContext: "Fetch Post-Hooks",
-    immediate: false,
   });
 
   const {
@@ -98,7 +95,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       sort: ["priority"],
     })),
     errorContext: "Fetch Global Pre-Hooks",
-    immediate: false,
   });
 
   const {
@@ -112,7 +108,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       sort: ["priority"],
     })),
     errorContext: "Fetch Global Post-Hooks",
-    immediate: false,
   });
 
   const handlers = computed(() => handlersData.value?.data || []);
@@ -272,7 +267,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       filter: { [getIdFieldName()]: { _eq: editingHandlerId.value } },
     })),
     errorContext: "Fetch Handler",
-    immediate: false,
   });
 
   watch(editHandlerData, (data) => {
@@ -456,7 +450,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       filter: { [getIdFieldName()]: { _eq: editingHookId.value } },
     })),
     errorContext: "Fetch Pre-Hook",
-    immediate: false,
   });
 
   const {
@@ -468,7 +461,6 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
       filter: { [getIdFieldName()]: { _eq: editingHookId.value } },
     })),
     errorContext: "Fetch Post-Hook",
-    immediate: false,
   });
 
   async function editHook(hook: any) {

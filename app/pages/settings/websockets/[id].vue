@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <div class="eapp-page-constrained">
-      <CommonPanel v-model="activeSection" :sections="websocketSections">
+      <CommonPanel v-model="activeSection" :sections="websocketSections" :body-class="activeSection === 'events' ? '!p-0' : ''">
         <template #gateway>
       <CommonFormCard>
         <UForm :state="form" @submit="updateGateway">
@@ -36,6 +36,7 @@
         </template>
         <template #events>
       <DataTableSettingsTable
+        :bordered="false"
         header-name="Events"
         :data="events"
         :bulk-action="bulkDeleteEvents"

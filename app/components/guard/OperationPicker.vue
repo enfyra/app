@@ -4,7 +4,7 @@
       v-for="option in options"
       :key="option.value ?? '__all__'"
       :class="[
-        'relative rounded-xl border p-3 cursor-pointer transition-colors transition-border-color',
+        'relative rounded-xl border p-3 cursor-pointer transition-colors',
         modelValue === option.value
           ? option.activeClass
           : 'border-transparent surface-muted hover:border-[var(--border-default)]',
@@ -29,7 +29,7 @@
             :name="option.icon"
             :class="[
               'w-4 h-4',
-              modelValue === option.value ? 'text-white' : 'text-[var(--text-tertiary)]',
+              modelValue === option.value ? 'text-current' : 'text-[var(--text-tertiary)]',
             ]"
           />
         </div>
@@ -72,7 +72,7 @@ const options = [
     icon: 'lucide:asterisk',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'Matches every GraphQL operation',
   },
   {
@@ -81,7 +81,7 @@ const options = [
     icon: 'lucide:search',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'Reads (list / find one)',
   },
   {
@@ -90,7 +90,7 @@ const options = [
     icon: 'lucide:plus-circle',
     activeClass: 'eapp-status-success-soft',
     checkColor: 'eapp-status-success-text',
-    iconBg: 'bg-[var(--status-success-base)]',
+    iconBg: 'bg-[var(--action-success-bg)] text-[var(--action-success-text)]',
     description: 'Insert mutations',
   },
   {
@@ -99,7 +99,7 @@ const options = [
     icon: 'lucide:pencil',
     activeClass: 'eapp-status-warning-soft',
     checkColor: 'eapp-status-warning-text',
-    iconBg: 'bg-[var(--status-warning-base)]',
+    iconBg: 'bg-[var(--action-warning-bg)] text-[var(--action-warning-text)]',
     description: 'Patch mutations',
   },
   {
@@ -108,7 +108,7 @@ const options = [
     icon: 'lucide:trash-2',
     activeClass: 'eapp-status-danger-soft',
     checkColor: 'eapp-status-danger-text',
-    iconBg: 'bg-[var(--status-danger-base)]',
+    iconBg: 'bg-[var(--action-danger-bg)] text-[var(--action-danger-text)]',
     description: 'Remove mutations',
   },
 ];

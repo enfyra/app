@@ -91,6 +91,16 @@ const {
   items: methods,
   showInitialLoading,
 } = useStableListState(() => methodsData.value?.data, () => loading.value);
+const methodsCache = useState<MethodRecord[]>('methods-cache', () => []);
+const methodsLoaded = useState<boolean>('methods-loaded', () => false);
+watch(
+  () => methodsData.value?.data,
+  (list) => {
+    if (!Array.isArray(list)) return;
+    methodsCache.value = list as MethodRecord[];
+    methodsLoaded.value = true;
+  },
+);
 const methodNames = computed(() => new Set(methods.value.map((method) => getMethodLabel(method))));
 const currentMethodLabel = computed(() => normalizeMethodName(form.name));
 const canEditMethodName = computed(() => mode.value === 'create' || !form.isSystem);

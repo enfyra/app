@@ -48,19 +48,16 @@ interface ApiCommonOptions {
   onError?: (error: ApiError, context?: string) => boolean | void;
   disableErrorPage?: boolean;
   cancelPrevious?: boolean;
-  immediate?: boolean;
 }
 
 export interface ApiOptions extends ApiCommonOptions {
   method?: ApiMethod;
   batch?: false;
-  disableBatch?: boolean;
 }
 
 export interface ApiBatchOptions extends ApiCommonOptions {
   method: 'post' | 'POST' | 'patch' | 'PATCH' | 'delete' | 'DELETE';
   batch: true;
-  disableBatch?: never;
 }
 
 export interface ApiTransportContext {

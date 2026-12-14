@@ -48,7 +48,11 @@ const UPSTREAM_BUFFER_MAX_BYTES = 1024 * 1024;
 function ignoreBridgeIoError(_error: unknown) {}
 
 function isBridgeEngineRequest(url: string | undefined) {
-  return url === '/ws/socket.io' || url?.startsWith(BRIDGE_ENGINE_PATH);
+  return (
+    url === '/ws/socket.io' ||
+    url?.startsWith(BRIDGE_ENGINE_PATH) ||
+    url?.startsWith('/ws/socket.io?')
+  );
 }
 
 function safeSend(socket: { send: (data: string | Buffer) => void }, data: string | Buffer) {

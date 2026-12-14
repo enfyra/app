@@ -29,13 +29,11 @@
 interface Props {
   title?: string;
   description?: string;
-  size?: 'sm' | 'md' | 'lg';
   className?: string;
   bordered?: boolean;
 }
 
 withDefaults(defineProps<Props>(), {
-  size: 'md',
   className: '',
   bordered: true,
 });

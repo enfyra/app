@@ -1,3 +1,153 @@
+const PILL_ACTIVE_BASE = {
+  indicator: "bg-[var(--tabs-pill-active-bg)] ring-1 ring-inset ring-[var(--tabs-pill-active-ring)] shadow-[var(--tabs-pill-active-shadow)]",
+  trigger: [
+    "data-[state=active]:text-[var(--text-primary)]",
+    "in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:bg-[var(--tabs-pill-active-bg)]",
+    "in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:ring-1",
+    "in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:ring-inset",
+    "in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:ring-[var(--tabs-pill-active-ring)]",
+    "in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:rounded-[var(--radius-subcontrol)]",
+    "focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-focus-ring-strong)]",
+  ].join(" "),
+};
+
+const CONTROL_BASE_CLASSES = [
+  "w-full rounded-[var(--radius-control)] border border-[var(--control-border)]",
+  "!bg-[var(--control-bg)]",
+  "px-4 py-2.5 text-sm",
+  "text-[var(--control-text)]",
+  "shadow-theme-xs",
+  "placeholder:text-[var(--control-placeholder)]",
+  "focus:border-[var(--control-border-focus)]",
+  "focus:outline-none focus:ring-3 focus:ring-[var(--theme-focus-ring)]",
+  "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
+  "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
+  "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
+  "disabled:cursor-not-allowed disabled:opacity-100",
+  "disabled:border-[var(--control-disabled-border)] disabled:!bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]",
+].join(" ");
+
+const CONTROL_SIZE_VARIANTS = {
+  xs: { base: "h-7" },
+  sm: { base: "h-8" },
+  md: { base: "h-11" },
+  lg: { base: "h-12" },
+  xl: { base: "h-14" },
+} as const;
+
+const CONTROL_APPEARANCE_VARIANTS = {
+  outline: "!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]",
+  subtle: "!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]",
+  ghost: "!border-transparent !bg-transparent !shadow-none !ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]",
+  none: "!border-transparent !bg-transparent !shadow-none !ring-0 focus:!ring-0",
+} as const;
+
+const SEMANTIC_BADGE_SOFT: Record<"primary" | "secondary" | "success" | "info" | "warning" | "error" | "neutral", string> = {
+  primary: "bg-[var(--badge-primary-soft-bg)] text-[var(--badge-primary-soft-text)] ring-1 ring-inset ring-[var(--badge-primary-soft-border)]",
+  secondary: "bg-[var(--badge-secondary-soft-bg)] text-[var(--badge-secondary-soft-text)] ring-1 ring-inset ring-[var(--badge-secondary-soft-border)]",
+  success: "bg-[var(--badge-success-soft-bg)] text-[var(--badge-success-soft-text)] ring-1 ring-inset ring-[var(--badge-success-soft-border)]",
+  info: "bg-[var(--badge-info-soft-bg)] text-[var(--badge-info-soft-text)] ring-1 ring-inset ring-[var(--badge-info-soft-border)]",
+  warning: "bg-[var(--badge-warning-soft-bg)] text-[var(--badge-warning-soft-text)] ring-1 ring-inset ring-[var(--badge-warning-soft-border)]",
+  error: "bg-[var(--badge-danger-soft-bg)] text-[var(--badge-danger-soft-text)] ring-1 ring-inset ring-[var(--badge-danger-soft-border)]",
+  neutral: "bg-[var(--badge-neutral-soft-bg)] text-[var(--badge-neutral-soft-text)] ring-1 ring-inset ring-[var(--badge-neutral-soft-border)]",
+};
+
+const SEMANTIC_BADGE_SUBTLE: Record<"primary" | "secondary" | "success" | "info" | "warning" | "error" | "neutral", string> = {
+  ...SEMANTIC_BADGE_SOFT,
+  neutral: "bg-[var(--badge-neutral-soft-bg)] text-[var(--badge-neutral-soft-text)] ring-1 ring-inset ring-[var(--border-structural)]",
+};
+
+const SEMANTIC_BADGE_SOLID: Record<"primary" | "secondary" | "success" | "info" | "warning" | "error" | "neutral", string> = {
+  primary: "bg-[var(--action-primary-bg)] text-[var(--action-primary-text)] shadow-[var(--shadow-primary)]",
+  secondary: "bg-[var(--action-secondary-bg)] text-[var(--action-secondary-text)]",
+  success: "bg-[var(--action-success-bg)] text-[var(--action-success-text)]",
+  info: "bg-[var(--action-info-bg)] text-[var(--action-info-text)]",
+  warning: "bg-[var(--action-warning-bg)] text-[var(--action-warning-text)]",
+  error: "bg-[var(--action-danger-bg)] text-[var(--action-danger-text)]",
+  neutral: "bg-[var(--action-neutral-solid-bg)] text-[var(--action-neutral-solid-text)]",
+};
+
+const SEMANTIC_ALERT_SOFT = {
+  primary: {
+    root: "!border-[var(--state-primary-outline-border)] !bg-[var(--state-primary-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-primary-outline-border)]",
+    icon: "text-[var(--state-primary-soft-text)]",
+    title: "text-[var(--state-primary-title-text)]",
+    description: "text-[var(--state-primary-description-text)]",
+  },
+  success: {
+    root: "!border-[var(--state-success-outline-border)] !bg-[var(--state-success-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-success-outline-border)]",
+    icon: "text-[var(--state-success-soft-text)]",
+    title: "text-[var(--state-success-title-text)]",
+    description: "text-[var(--state-success-description-text)]",
+  },
+  warning: {
+    root: "!border-[var(--state-warning-outline-border)] !bg-[var(--state-warning-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-warning-outline-border)]",
+    icon: "text-[var(--state-warning-soft-text)]",
+    title: "text-[var(--state-warning-title-text)]",
+    description: "text-[var(--state-warning-description-text)]",
+  },
+  error: {
+    root: "!border-[var(--state-danger-outline-border)] !bg-[var(--state-danger-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-danger-outline-border)]",
+    icon: "text-[var(--state-danger-soft-text)]",
+    title: "text-[var(--state-danger-title-text)]",
+    description: "text-[var(--state-danger-description-text)]",
+  },
+  info: {
+    root: "!border-[var(--state-info-outline-border)] !bg-[var(--state-info-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-info-outline-border)]",
+    icon: "text-[var(--state-info-soft-text)]",
+    title: "text-[var(--state-info-title-text)]",
+    description: "text-[var(--state-info-description-text)]",
+  },
+  neutral: {
+    root: "!border-[var(--border-structural)] !bg-[var(--surface-muted)] !ring-1 !ring-inset !ring-[var(--border-structural)]",
+    icon: "text-[var(--text-secondary)]",
+    title: "text-[var(--text-primary)]",
+    description: "text-[var(--text-secondary)]",
+  },
+} as const;
+
+const SEMANTIC_ALERT_SOLID = {
+  primary: {
+    root: "!border-transparent !bg-[var(--action-primary-bg)] !ring-0",
+    icon: "text-[var(--action-primary-text)]",
+    title: "text-[var(--action-primary-text)]",
+    description: "text-[var(--action-primary-text)]/90",
+  },
+  success: {
+    root: "!border-transparent !bg-[var(--action-success-bg)] !ring-0",
+    icon: "text-[var(--action-success-text)]",
+    title: "text-[var(--action-success-text)]",
+    description: "text-[var(--action-success-text)]/90",
+  },
+  warning: {
+    root: "!border-transparent !bg-[var(--action-warning-bg)] !ring-0",
+    icon: "text-[var(--action-warning-text)]",
+    title: "text-[var(--action-warning-text)]",
+    description: "text-[var(--action-warning-text)]/90",
+  },
+  error: {
+    root: "!border-transparent !bg-[var(--action-danger-bg)] !ring-0",
+    icon: "text-[var(--action-danger-text)]",
+    title: "text-[var(--action-danger-text)]",
+    description: "text-[var(--action-danger-text)]/90",
+  },
+  info: {
+    root: "!border-transparent !bg-[var(--action-info-bg)] !ring-0",
+    icon: "text-[var(--action-info-text)]",
+    title: "text-[var(--action-info-text)]",
+    description: "text-[var(--action-info-text)]/90",
+  },
+  neutral: {
+    root: "!border-transparent !bg-[var(--action-neutral-solid-bg)] !ring-0",
+    icon: "text-[var(--action-neutral-solid-text)]",
+    title: "text-[var(--action-neutral-solid-text)]",
+    description: "text-[var(--action-neutral-solid-text)]/90",
+  },
+} as const;
+
+const COLOR_KEYS = ["primary", "secondary", "success", "info", "warning", "error", "neutral"] as const;
+const ALERT_COLOR_KEYS = ["primary", "success", "warning", "error", "info", "neutral"] as const;
+
 export default defineAppConfig({
   ui: {
     dashboardNavbar: {
@@ -33,7 +183,7 @@ export default defineAppConfig({
           },
           solid: {
             title: "text-pretty font-medium text-inverted",
-            description: "text-balance text-center text-dimmed",
+            description: "text-balance text-center text-inverted/80",
           },
         },
       },
@@ -48,7 +198,7 @@ export default defineAppConfig({
     },
     toast: {
       slots: {
-        root: "relative group flex items-start gap-3 overflow-hidden rounded-[var(--radius-card)] border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-[var(--shadow-md)] backdrop-blur-[18px] ring-1 ring-[var(--card-border)] focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--theme-focus-ring)]",
+        root: "relative group flex items-start gap-3 rounded-[var(--radius-card)] border border-[var(--card-border)] bg-[var(--card-bg)] p-3 shadow-[var(--shadow-md)] focus:outline-none focus-visible:ring-[3px] focus-visible:ring-[var(--theme-focus-ring)]",
         wrapper: "min-w-0 flex-1 py-0.5",
         title: "truncate text-sm font-bold text-[var(--text-primary)]",
         description: "mt-1 text-sm leading-5 text-[var(--text-tertiary)]",
@@ -140,7 +290,7 @@ export default defineAppConfig({
           "shrink-0",
           "!rounded-[var(--radius-control)]",
           "text-sm font-medium",
-          "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
+          "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
           "active:!transition-none",
           "outline-none",
           "disabled:cursor-not-allowed disabled:!opacity-100 aria-disabled:cursor-not-allowed aria-disabled:!opacity-100",
@@ -294,76 +444,58 @@ export default defineAppConfig({
         label: "min-w-0 truncate",
       },
       compoundVariants: [
-        {
-          color: "primary",
-          variant: "soft",
-          class: "bg-[var(--badge-primary-soft-bg)] text-[var(--badge-primary-soft-text)] ring-1 ring-inset ring-[var(--badge-primary-soft-border)]"
-        },
-        {
-          color: "primary",
-          variant: "solid",
-          class: "bg-[var(--action-primary-bg)] text-[var(--action-primary-text)] shadow-[var(--shadow-primary)]"
-        },
-        {
-          color: "secondary",
-          variant: "soft",
-          class: "bg-[var(--badge-secondary-soft-bg)] text-[var(--badge-secondary-soft-text)] ring-1 ring-inset ring-[var(--badge-secondary-soft-border)]"
-        },
-        {
-          color: "neutral",
-          variant: "soft",
-          class: "bg-[var(--badge-neutral-soft-bg)] text-[var(--badge-neutral-soft-text)] ring-1 ring-inset ring-[var(--badge-neutral-soft-border)]"
-        },
+        ...COLOR_KEYS.map((color) => ({
+          color,
+          variant: "soft" as const,
+          class: SEMANTIC_BADGE_SOFT[color],
+        })),
+        ...COLOR_KEYS.map((color) => ({
+          color,
+          variant: "subtle" as const,
+          class: SEMANTIC_BADGE_SUBTLE[color],
+        })),
+        ...COLOR_KEYS.map((color) => ({
+          color,
+          variant: "solid" as const,
+          class: SEMANTIC_BADGE_SOLID[color],
+        })),
         {
           color: "neutral",
           variant: "outline",
-          class: "bg-transparent text-[var(--action-neutral-text)] ring-1 ring-inset ring-[var(--action-neutral-border)]"
+          class: "bg-transparent text-[var(--action-neutral-text)] ring-1 ring-inset ring-[var(--action-neutral-border)]",
         },
-        {
-          color: "success",
-          variant: "soft",
-          class: "bg-[var(--badge-success-soft-bg)] text-[var(--badge-success-soft-text)] ring-1 ring-inset ring-[var(--badge-success-soft-border)]"
-        },
-        {
-          color: "error",
-          variant: "soft",
-          class: "bg-[var(--badge-danger-soft-bg)] text-[var(--badge-danger-soft-text)] ring-1 ring-inset ring-[var(--badge-danger-soft-border)]"
-        },
-        {
-          color: "warning",
-          variant: "soft",
-          class: "bg-[var(--badge-warning-soft-bg)] text-[var(--badge-warning-soft-text)] ring-1 ring-inset ring-[var(--badge-warning-soft-border)]"
-        },
-        {
-          color: "info",
-          variant: "soft",
-          class: "bg-[var(--badge-info-soft-bg)] text-[var(--badge-info-soft-text)] ring-1 ring-inset ring-[var(--badge-info-soft-border)]"
-        },
-      ]
+      ],
     },
     input: {
       slots: {
+        base: CONTROL_BASE_CLASSES,
+      },
+      variants: {
+        size: CONTROL_SIZE_VARIANTS,
+        variant: CONTROL_APPEARANCE_VARIANTS,
+      },
+    },
+    inputNumber: {
+      slots: {
         base: [
-          "h-11 w-full rounded-[var(--radius-control)] border border-[var(--control-border)]",
-          "!bg-[var(--control-bg)]",
-          "px-4 py-2.5 text-sm",
-          "text-[var(--control-text)]",
-          "shadow-theme-xs",
+          "w-full rounded-[var(--radius-control)] border border-[var(--control-border)]",
+          "!bg-[var(--control-bg)] text-sm text-[var(--control-text)] shadow-theme-xs",
           "placeholder:text-[var(--control-placeholder)]",
-          "focus:border-[var(--control-border-focus)]",
-          "focus:outline-none focus:ring-3 focus:ring-[var(--theme-focus-ring)]",
-          "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
-          "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
-          "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
-          "disabled:cursor-not-allowed disabled:opacity-100",
-          "disabled:border-[var(--control-disabled-border)] disabled:!bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]",
+          "focus:border-[var(--control-border-focus)] focus:outline-none focus:ring-3 focus:ring-[var(--theme-focus-ring)]",
+          "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
+          "aria-[invalid=true]:!border-[var(--control-invalid-border)] aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
+          "disabled:cursor-not-allowed disabled:opacity-100 disabled:border-[var(--control-disabled-border)] disabled:!bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]",
         ].join(" "),
       },
       variants: {
-        variant: {
-          outline: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-          subtle: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
+        size: {
+          xs: "h-7",
+          sm: "h-8",
+          md: "h-11",
+          lg: "h-12",
+          xl: "h-14",
         },
+        variant: CONTROL_APPEARANCE_VARIANTS,
       },
     },
     textarea: {
@@ -377,7 +509,7 @@ export default defineAppConfig({
           "placeholder:text-[var(--control-placeholder)]",
           "focus:border-[var(--control-border-focus)]",
           "focus:outline-none focus:ring-3 focus:ring-[var(--theme-focus-ring)]",
-          "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
+          "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
           "resize-none",
           "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
           "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
@@ -386,10 +518,7 @@ export default defineAppConfig({
         ].join(" "),
       },
       variants: {
-        variant: {
-          outline: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-          subtle: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-        },
+        variant: CONTROL_APPEARANCE_VARIANTS,
       },
     },
     select: {
@@ -404,28 +533,19 @@ export default defineAppConfig({
           "appearance-none",
           "focus:border-[var(--control-border-focus)]",
           "focus:outline-none focus:ring-3 focus:ring-[var(--theme-focus-ring)]",
-          "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
+          "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
           "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
           "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
           "disabled:cursor-not-allowed disabled:opacity-100",
           "disabled:border-[var(--control-disabled-border)] disabled:!bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]",
         ],
         item: [
-          'cursor-pointer hover:bg-[var(--state-primary-soft-bg)]'
+          'cursor-pointer data-highlighted:not-data-disabled:!text-[var(--text-primary)] data-highlighted:not-data-disabled:before:!bg-[var(--menu-item-hover-bg)]'
         ],
       },
       variants: {
-        size: {
-          xs: { base: 'h-7' },
-          sm: { base: 'h-8' },
-          md: { base: 'h-11' },
-          lg: { base: 'h-12' },
-          xl: { base: 'h-14' },
-        },
-        variant: {
-          outline: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-          subtle: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-        },
+        size: CONTROL_SIZE_VARIANTS,
+        variant: CONTROL_APPEARANCE_VARIANTS,
       },
       compoundVariants: [
         {
@@ -443,30 +563,15 @@ export default defineAppConfig({
     selectMenu: {
       slots: {
         content: 'z-[60]',
-        base: [
-          "h-11 w-full rounded-[var(--radius-control)] border border-[var(--control-border)]",
-          "!bg-[var(--control-bg)]",
-          "px-4 py-2.5 text-sm",
-          "text-[var(--control-text)]",
-          "shadow-theme-xs",
-          "focus:border-[var(--control-border-focus)]",
-          "focus:outline-none focus:ring-3 focus:ring-[var(--theme-focus-ring)]",
-          "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
-          "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
-          "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
-          "disabled:cursor-not-allowed disabled:opacity-100",
-          "disabled:border-[var(--control-disabled-border)] disabled:!bg-[var(--control-disabled-bg)] disabled:text-[var(--control-disabled-text)]",
-        ].join(" "),
+        base: CONTROL_BASE_CLASSES,
         item: [
           "data-highlighted:not-data-disabled:!text-[var(--text-primary)]",
           "data-highlighted:not-data-disabled:before:!bg-[var(--state-primary-soft-bg)]",
         ].join(" "),
       },
       variants: {
-        variant: {
-          outline: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-          subtle: '!ring-0 focus:!ring-3 focus:!ring-[var(--theme-focus-ring)]',
-        },
+        size: CONTROL_SIZE_VARIANTS,
+        variant: CONTROL_APPEARANCE_VARIANTS,
       },
       compoundVariants: [
         {
@@ -507,7 +612,7 @@ export default defineAppConfig({
               "shadow-theme-xs",
               "focus-within:border-[var(--control-border-focus)]",
               "focus-within:outline-none focus-within:ring-3 focus-within:ring-[var(--theme-focus-ring)]",
-              "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
+              "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
               "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
               "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
               "disabled:cursor-not-allowed disabled:opacity-100",
@@ -521,7 +626,7 @@ export default defineAppConfig({
               "shadow-theme-xs",
               "focus-within:border-[var(--control-border-focus)]",
               "focus-within:outline-none focus-within:ring-3 focus-within:ring-[var(--theme-focus-ring)]",
-              "transition-colors transition-shadow transition-opacity duration-[var(--duration-base)]",
+              "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)]",
               "aria-[invalid=true]:!border-[var(--control-invalid-border)]",
               "aria-[invalid=true]:!ring-[var(--control-invalid-ring)]",
               "disabled:cursor-not-allowed disabled:opacity-100",
@@ -564,7 +669,7 @@ export default defineAppConfig({
     },
     card: {
       slots: {
-        root: "rounded-[var(--radius-card)] border border-[var(--card-border)] [background:var(--card-bg)] shadow-[var(--card-shadow)] transition-colors transition-shadow transition-opacity duration-[var(--duration-base)] overflow-hidden relative group",
+        root: "rounded-[var(--radius-card)] border border-[var(--card-border)] [background:var(--card-bg)] shadow-[var(--card-shadow)] transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-base)] overflow-hidden relative group",
       },
     },
     drawer: {
@@ -604,35 +709,129 @@ export default defineAppConfig({
     switch: {
       slots: {
         base: [
-          "group relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[var(--duration-base)] ease-[var(--ease-standard)]",
+          "group relative inline-flex shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-[var(--duration-base)] ease-[var(--ease-standard)]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--theme-focus-ring-strong)] focus-visible:ring-offset-2",
           "disabled:cursor-not-allowed disabled:opacity-50",
-          "data-[state=checked]:bg-[var(--action-primary-bg)]",
           "data-[state=unchecked]:bg-[var(--switch-unchecked-bg)]",
         ].join(" "),
         thumb: [
-          "pointer-events-none flex h-5 w-5 items-center justify-center rounded-full shadow-lg ring-0 transition-transform duration-[var(--duration-base)] ease-[var(--ease-standard)]",
-          "bg-[var(--switch-unchecked-thumb)] group-data-[state=checked]:bg-[var(--md-on-primary)]",
-          "data-[state=checked]:translate-x-5",
+          "pointer-events-none flex items-center justify-center rounded-full shadow-lg ring-0 transition-transform duration-[var(--duration-base)] ease-[var(--ease-standard)]",
+          "bg-[var(--switch-unchecked-thumb)]",
           "data-[state=unchecked]:translate-x-0",
         ].join(" "),
         icon: "group-data-[state=unchecked]:text-[var(--switch-unchecked-icon)]",
+      },
+      variants: {
+        size: {
+          xs: {
+            base: "w-7 h-4",
+            thumb: "size-3 data-[state=checked]:translate-x-3",
+          },
+          sm: {
+            base: "w-8 h-[18px]",
+            thumb: "size-3.5 data-[state=checked]:translate-x-3.5",
+          },
+          md: {
+            base: "w-9 h-5",
+            thumb: "size-4 data-[state=checked]:translate-x-4",
+          },
+          lg: {
+            base: "w-10 h-[22px]",
+            thumb: "size-4.5 data-[state=checked]:translate-x-4.5",
+          },
+          xl: {
+            base: "w-11 h-6",
+            thumb: "size-5 data-[state=checked]:translate-x-5",
+          },
+        },
+        color: {
+          primary: {
+            base: "data-[state=checked]:bg-[var(--action-primary-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-primary-text)]",
+            icon: "group-data-[state=checked]:text-[var(--md-primary)]",
+          },
+          secondary: {
+            base: "data-[state=checked]:bg-[var(--action-secondary-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-secondary-text)]",
+            icon: "group-data-[state=checked]:text-[var(--md-tertiary)]",
+          },
+          success: {
+            base: "data-[state=checked]:bg-[var(--action-success-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-success-text)]",
+            icon: "group-data-[state=checked]:text-[var(--st-success)]",
+          },
+          info: {
+            base: "data-[state=checked]:bg-[var(--action-info-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-info-text)]",
+            icon: "group-data-[state=checked]:text-[var(--st-info)]",
+          },
+          warning: {
+            base: "data-[state=checked]:bg-[var(--action-warning-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-warning-text)]",
+            icon: "group-data-[state=checked]:text-[var(--st-warning)]",
+          },
+          error: {
+            base: "data-[state=checked]:bg-[var(--action-danger-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-danger-text)]",
+            icon: "group-data-[state=checked]:text-[var(--danger-color)]",
+          },
+          neutral: {
+            base: "data-[state=checked]:bg-[var(--action-neutral-solid-bg)]",
+            thumb: "group-data-[state=checked]:bg-[var(--action-neutral-solid-text)]",
+            icon: "group-data-[state=checked]:text-[var(--text-primary)]",
+          },
+        },
       },
     },
     checkbox: {
       slots: {
         base: [
           "rounded-[var(--radius-subcontrol)]",
-          "transition-colors transition-shadow transition-opacity duration-[var(--duration-fast)]",
-          "border border-[var(--control-border)] bg-[var(--control-bg)] shadow-theme-xs",
-          "data-[state=checked]:border-[var(--action-primary-bg)] data-[state=checked]:bg-[var(--action-primary-bg)]",
-          "data-[state=indeterminate]:border-[var(--action-primary-bg)] data-[state=indeterminate]:bg-[var(--action-primary-bg)]",
+          "transition-[color,background-color,border-color,box-shadow,opacity] duration-[var(--duration-fast)]",
+          "border border-[var(--control-border)] bg-[var(--control-bg)] ring-0 shadow-theme-xs",
           "data-[state=unchecked]:hover:border-[var(--control-border-focus)] data-[state=unchecked]:hover:bg-[var(--surface-muted)]",
           "focus-visible:ring-[3px] focus-visible:ring-[var(--theme-focus-ring-strong)]",
         ].join(" "),
-        indicator: "text-[var(--action-primary-text)]",
-        icon: "text-[var(--action-primary-text)]",
         label: "text-[var(--text-secondary)]",
+      },
+      variants: {
+        color: {
+          primary: {
+            base: "data-[state=checked]:border-[var(--action-primary-bg)] data-[state=checked]:bg-[var(--action-primary-bg)] data-[state=indeterminate]:border-[var(--action-primary-bg)] data-[state=indeterminate]:bg-[var(--action-primary-bg)]",
+            indicator: "bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]",
+            icon: "text-[var(--action-primary-text)]",
+          },
+          secondary: {
+            base: "data-[state=checked]:border-[var(--action-secondary-bg)] data-[state=checked]:bg-[var(--action-secondary-bg)] data-[state=indeterminate]:border-[var(--action-secondary-bg)] data-[state=indeterminate]:bg-[var(--action-secondary-bg)]",
+            indicator: "bg-[var(--action-secondary-bg)] text-[var(--action-secondary-text)]",
+            icon: "text-[var(--action-secondary-text)]",
+          },
+          success: {
+            base: "data-[state=checked]:border-[var(--action-success-bg)] data-[state=checked]:bg-[var(--action-success-bg)] data-[state=indeterminate]:border-[var(--action-success-bg)] data-[state=indeterminate]:bg-[var(--action-success-bg)]",
+            indicator: "bg-[var(--action-success-bg)] text-[var(--action-success-text)]",
+            icon: "text-[var(--action-success-text)]",
+          },
+          info: {
+            base: "data-[state=checked]:border-[var(--action-info-bg)] data-[state=checked]:bg-[var(--action-info-bg)] data-[state=indeterminate]:border-[var(--action-info-bg)] data-[state=indeterminate]:bg-[var(--action-info-bg)]",
+            indicator: "bg-[var(--action-info-bg)] text-[var(--action-info-text)]",
+            icon: "text-[var(--action-info-text)]",
+          },
+          warning: {
+            base: "data-[state=checked]:border-[var(--action-warning-bg)] data-[state=checked]:bg-[var(--action-warning-bg)] data-[state=indeterminate]:border-[var(--action-warning-bg)] data-[state=indeterminate]:bg-[var(--action-warning-bg)]",
+            indicator: "bg-[var(--action-warning-bg)] text-[var(--action-warning-text)]",
+            icon: "text-[var(--action-warning-text)]",
+          },
+          error: {
+            base: "data-[state=checked]:border-[var(--action-danger-bg)] data-[state=checked]:bg-[var(--action-danger-bg)] data-[state=indeterminate]:border-[var(--action-danger-bg)] data-[state=indeterminate]:bg-[var(--action-danger-bg)]",
+            indicator: "bg-[var(--action-danger-bg)] text-[var(--action-danger-text)]",
+            icon: "text-[var(--action-danger-text)]",
+          },
+          neutral: {
+            base: "data-[state=checked]:border-[var(--action-neutral-solid-bg)] data-[state=checked]:bg-[var(--action-neutral-solid-bg)] data-[state=indeterminate]:border-[var(--action-neutral-solid-bg)] data-[state=indeterminate]:bg-[var(--action-neutral-solid-bg)]",
+            indicator: "bg-[var(--action-neutral-solid-bg)] text-[var(--action-neutral-solid-text)]",
+            icon: "text-[var(--action-neutral-solid-text)]",
+          },
+        },
       },
     },
 
@@ -643,107 +842,30 @@ export default defineAppConfig({
         description: "opacity-100",
       },
       compoundVariants: [
-        {
-          color: "primary",
-          variant: "soft",
+        ...ALERT_COLOR_KEYS.map((color) => ({
+          color,
+          variant: "soft" as const,
+          class: SEMANTIC_ALERT_SOFT[color],
+        })),
+        ...ALERT_COLOR_KEYS.map((color) => ({
+          color,
+          variant: "subtle" as const,
+          class: SEMANTIC_ALERT_SOFT[color],
+        })),
+        ...ALERT_COLOR_KEYS.map((color) => ({
+          color,
+          variant: "outline" as const,
           class: {
-            root: "!border-[var(--state-primary-outline-border)] !bg-[var(--state-primary-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-primary-outline-border)]",
-            icon: "text-[var(--state-primary-soft-text)]",
-            title: "text-[var(--text-primary)]",
-            description: "text-[var(--text-secondary)]",
-          }
-        },
-        {
-          color: "primary",
-          variant: "outline",
-          class: {
-            root: "!border-[var(--state-primary-outline-border)] !bg-[var(--state-primary-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-primary-outline-border)]",
-            icon: "text-[var(--state-primary-soft-text)]",
-            title: "text-[var(--text-primary)]",
-            description: "text-[var(--text-secondary)]",
-          }
-        },
-        {
-          color: "success",
-          variant: "soft",
-          class: {
-            root: "!border-[var(--state-success-outline-border)] !bg-[var(--state-success-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-success-outline-border)]",
-            icon: "text-[var(--state-success-soft-text)]",
-            title: "text-[var(--state-success-title-text)]",
-            description: "text-[var(--state-success-description-text)]",
-          }
-        },
-        {
-          color: "success",
-          variant: "outline",
-          class: {
-            root: "!border-[var(--state-success-outline-border)] !bg-[var(--state-success-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-success-outline-border)]",
-            icon: "text-[var(--state-success-soft-text)]",
-            title: "text-[var(--state-success-title-text)]",
-            description: "text-[var(--state-success-description-text)]",
-          }
-        },
-        {
-          color: "warning",
-          variant: "soft",
-          class: {
-            root: "!border-[var(--state-warning-outline-border)] !bg-[var(--state-warning-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-warning-outline-border)]",
-            icon: "text-[var(--state-warning-soft-text)]",
-            title: "text-[var(--state-warning-title-text)]",
-            description: "text-[var(--state-warning-description-text)]",
-          }
-        },
-        {
-          color: "warning",
-          variant: "outline",
-          class: {
-            root: "!border-[var(--state-warning-outline-border)] !bg-[var(--state-warning-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-warning-outline-border)]",
-            icon: "text-[var(--state-warning-soft-text)]",
-            title: "text-[var(--state-warning-title-text)]",
-            description: "text-[var(--state-warning-description-text)]",
-          }
-        },
-        {
-          color: "error",
-          variant: "soft",
-          class: {
-            root: "!border-[var(--state-danger-outline-border)] !bg-[var(--state-danger-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-danger-outline-border)]",
-            icon: "text-[var(--state-danger-soft-text)]",
-            title: "text-[var(--state-danger-title-text)]",
-            description: "text-[var(--state-danger-description-text)]",
-          }
-        },
-        {
-          color: "error",
-          variant: "outline",
-          class: {
-            root: "!border-[var(--state-danger-outline-border)] !bg-[var(--state-danger-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-danger-outline-border)]",
-            icon: "text-[var(--state-danger-soft-text)]",
-            title: "text-[var(--state-danger-title-text)]",
-            description: "text-[var(--state-danger-description-text)]",
-          }
-        },
-        {
-          color: "info",
-          variant: "soft",
-          class: {
-            root: "!border-[var(--state-info-outline-border)] !bg-[var(--state-info-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-info-outline-border)]",
-            icon: "text-[var(--state-info-soft-text)]",
-            title: "text-[var(--state-info-title-text)]",
-            description: "text-[var(--state-info-description-text)]",
-          }
-        },
-        {
-          color: "info",
-          variant: "outline",
-          class: {
-            root: "!border-[var(--state-info-outline-border)] !bg-[var(--state-info-soft-bg)] !ring-1 !ring-inset !ring-[var(--state-info-outline-border)]",
-            icon: "text-[var(--state-info-soft-text)]",
-            title: "text-[var(--state-info-title-text)]",
-            description: "text-[var(--state-info-description-text)]",
-          }
-        },
-      ]
+            ...SEMANTIC_ALERT_SOFT[color],
+            root: `${SEMANTIC_ALERT_SOFT[color].root} !bg-transparent`,
+          },
+        })),
+        ...ALERT_COLOR_KEYS.map((color) => ({
+          color,
+          variant: "solid" as const,
+          class: SEMANTIC_ALERT_SOLID[color],
+        })),
+      ],
     },
     progress: {
       slots: {
@@ -785,30 +907,66 @@ export default defineAppConfig({
     },
     tabs: {
       slots: {
-        root: "min-w-0",
+        root: "min-w-0 items-start",
         list: "relative flex min-w-0",
         indicator: "absolute",
-        trigger: "relative flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-focus-ring-strong)]",
-        leadingIcon: "h-5 w-5 shrink-0",
+        trigger: "relative flex cursor-pointer items-center gap-2 font-medium data-[state=inactive]:text-[var(--text-tertiary)] hover:data-[state=inactive]:not-disabled:text-[var(--text-primary)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-focus-ring-strong)]",
+        leadingIcon: "shrink-0 transition-colors",
         label: "truncate",
-        trailingBadge: "ml-0 rounded-md bg-[var(--state-warning-soft-bg)] px-1.5 py-0.5 text-xs font-semibold text-[var(--state-warning-soft-text)] ring-1 ring-inset ring-[var(--state-warning-outline-border)]",
+        trailingBadge: "ml-0 shrink-0 rounded-[var(--radius-subcontrol)] px-1.5 py-0.5 text-xs font-medium leading-none",
         content: "mt-4",
       },
       variants: {
+        orientation: {
+          horizontal: {
+            root: "flex-col items-start",
+            list: "w-fit max-w-full",
+            trigger: "grow-0",
+          },
+        },
+        size: {
+          xs: {
+            trigger: "h-7 px-2.5 text-xs gap-1.5",
+            leadingIcon: "size-3.5",
+          },
+          sm: {
+            trigger: "h-8 px-3 text-xs gap-1.5",
+            leadingIcon: "size-4",
+          },
+          md: {
+            trigger: "h-9 px-3.5 text-sm gap-2",
+            leadingIcon: "size-4",
+          },
+          lg: {
+            trigger: "h-10 px-4 text-sm gap-2",
+            leadingIcon: "size-4",
+          },
+          xl: {
+            trigger: "h-11 px-4 text-base gap-2",
+            leadingIcon: "size-5",
+          },
+        },
         variant: {
           pill: {
-            list: "max-w-full gap-1 overflow-x-auto overflow-y-hidden rounded-[var(--radius-control)] bg-elevated p-1",
-            indicator: "rounded-[var(--radius-subcontrol)] shadow-xs",
-            trigger: "h-10 shrink-0 rounded-[var(--radius-subcontrol)] px-4",
+            list: "max-w-full gap-1 rounded-[var(--radius-control)] border border-[var(--tabs-pill-tray-border)] bg-[var(--tabs-pill-tray-bg)] p-1",
+            indicator: "rounded-[var(--radius-subcontrol)] bg-[var(--tabs-pill-active-bg)] ring-1 ring-inset ring-[var(--tabs-pill-active-ring)] shadow-[var(--tabs-pill-active-shadow)]",
+            trigger: "grow-0 shrink-0 rounded-[var(--radius-subcontrol)] hover:data-[state=inactive]:not-disabled:bg-[var(--tabs-pill-hover-bg)]",
           },
         },
       },
       compoundVariants: [
         {
           orientation: "horizontal",
+          variant: "pill",
+          class: {
+            list: "w-fit max-w-full overflow-x-auto overflow-y-hidden",
+          },
+        },
+        {
+          orientation: "horizontal",
           variant: "link",
           class: {
-            list: "max-w-full overflow-x-auto overflow-y-hidden border-b-0 shadow-[inset_0_-1px_0_var(--ui-border)] mb-0 gap-6 bg-transparent p-0",
+            list: "w-fit max-w-full overflow-x-auto overflow-y-hidden border-b-0 shadow-[inset_0_-1px_0_var(--border-structural)] mb-0 gap-6 bg-transparent p-0",
             trigger: "h-12 shrink-0 whitespace-nowrap rounded-none !px-0 in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:after:bottom-0",
             label: "!overflow-visible !text-clip",
             indicator: "!bottom-0 !h-px !w-[var(--reka-tabs-indicator-size)] !translate-x-[var(--reka-tabs-indicator-position)]",
@@ -818,8 +976,56 @@ export default defineAppConfig({
           color: "primary",
           variant: "pill",
           class: {
-            indicator: "bg-primary",
-            trigger: "data-[state=active]:bg-primary data-[state=active]:text-inverted in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:bg-primary in-[[data-slot=list]:not(:has([data-slot=indicator]))]:data-[state=active]:before:rounded-[var(--radius-subcontrol)] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--theme-focus-ring-strong)]",
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--md-primary)]",
+          },
+        },
+        {
+          color: "secondary",
+          variant: "pill",
+          class: {
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--md-tertiary)]",
+          },
+        },
+        {
+          color: "success",
+          variant: "pill",
+          class: {
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--st-success)]",
+          },
+        },
+        {
+          color: "info",
+          variant: "pill",
+          class: {
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--st-info)]",
+          },
+        },
+        {
+          color: "warning",
+          variant: "pill",
+          class: {
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--st-warning)]",
+          },
+        },
+        {
+          color: "error",
+          variant: "pill",
+          class: {
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--danger-color)]",
+          },
+        },
+        {
+          color: "neutral",
+          variant: "pill",
+          class: {
+            ...PILL_ACTIVE_BASE,
+            leadingIcon: "group-data-[state=active]:text-[var(--text-primary)]",
           },
         },
         {
@@ -830,15 +1036,15 @@ export default defineAppConfig({
             trigger: "data-[state=active]:text-[var(--md-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-focus-ring-strong)]",
           },
         },
+        {
+          color: "neutral",
+          variant: "link",
+          class: {
+            indicator: "bg-[var(--text-primary)]",
+            trigger: "data-[state=active]:text-[var(--text-primary)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--theme-focus-ring-strong)]",
+          },
+        },
       ],
-    },
-    notification: {
-      slots: {
-        root: "min-w-0 max-w-full",
-        title: "min-w-0 break-words overflow-wrap-anywhere",
-        description: "min-w-0 break-words overflow-wrap-anywhere",
-        wrapper: "min-w-0",
-      },
     },
     navigationMenu: {
       compoundVariants: [
@@ -880,6 +1086,66 @@ export default defineAppConfig({
           "data-[state=open]:text-highlighted transition-colors before:transition-colors",
           "p-1.5 text-sm gap-1.5",
         ].join(" "),
+      },
+      compoundVariants: [
+        {
+          color: "error",
+          active: false,
+          class: {
+            item: "!text-[var(--state-danger-soft-text)] before:bg-[var(--state-danger-soft-bg)] data-highlighted:!text-[var(--state-danger-soft-text)] data-highlighted:before:!bg-[var(--state-danger-soft-bg-hover)] data-[state=open]:!text-[var(--state-danger-soft-text)] data-[state=open]:before:!bg-[var(--state-danger-soft-bg-hover)]",
+            itemLeadingIcon: "!text-[var(--state-danger-soft-text)] group-data-highlighted:!text-[var(--state-danger-soft-text)] group-data-[state=open]:!text-[var(--state-danger-soft-text)]",
+          },
+        },
+      ],
+    },
+    calendar: {
+      slots: {
+        cellTrigger: "rounded-[var(--radius-subcontrol)] hover:bg-[var(--menu-item-hover-bg)] data-[selected]:bg-[var(--action-primary-bg)] data-[selected]:text-[var(--action-primary-text)] data-[today]:text-[var(--md-primary)] data-[today]:font-semibold",
+      },
+    },
+    kbd: {
+      base: "rounded-[var(--radius-subcontrol)] border border-[var(--border-structural)] bg-[var(--surface-muted)] text-[var(--text-secondary)] ring-0",
+    },
+    chip: {
+      variants: {
+        color: {
+          primary: "bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]",
+          secondary: "bg-[var(--action-secondary-bg)] text-[var(--action-secondary-text)]",
+          success: "bg-[var(--action-success-bg)] text-[var(--action-success-text)]",
+          info: "bg-[var(--action-info-bg)] text-[var(--action-info-text)]",
+          warning: "bg-[var(--action-warning-bg)] text-[var(--action-warning-text)]",
+          error: "bg-[var(--action-danger-bg)] text-[var(--action-danger-text)]",
+          neutral: "bg-[var(--action-neutral-solid-bg)] text-[var(--action-neutral-solid-text)]",
+        },
+      },
+    },
+    slider: {
+      slots: {
+        track: "bg-[var(--block-high)]",
+        thumb: "bg-[var(--surface-default)] ring-2 ring-[var(--action-primary-bg)]",
+      },
+    },
+    avatar: {
+      slots: {
+        root: "bg-[var(--surface-muted)] text-[var(--text-secondary)] ring-1 ring-inset ring-[var(--border-structural)]",
+      },
+    },
+    accordion: {
+      slots: {
+        item: "border-b border-[var(--border-structural)]",
+        trigger: "text-[var(--text-primary)] hover:text-[var(--md-primary)]",
+        body: "text-[var(--text-secondary)]",
+      },
+    },
+    commandPalette: {
+      slots: {
+        content: "bg-[var(--surface-default)]",
+        item: "data-highlighted:not-data-disabled:before:bg-[var(--menu-item-hover-bg)] data-highlighted:not-data-disabled:text-[var(--text-primary)]",
+      },
+    },
+    tree: {
+      slots: {
+        link: "hover:before:bg-[var(--menu-item-hover-bg)] data-selected:before:bg-[var(--state-primary-soft-bg)] data-selected:text-[var(--state-primary-soft-text)]",
       },
     },
   },

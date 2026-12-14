@@ -38,19 +38,14 @@
         <div
           v-if="isSelectionMode"
           class="absolute top-3 right-3 z-20 rounded-md p-1.5 cursor-pointer bg-[var(--surface-default)] shadow-theme-xs"
-          tabindex="0"
-          role="checkbox"
-          :aria-checked="selectedItems.includes(folder.id)"
-          :aria-label="`Select ${folder.displayName}`"
-          @click.stop="$emit('toggle-selection', folder.id)"
-          @keydown.enter.prevent.stop="$emit('toggle-selection', folder.id)"
-          @keydown.space.prevent.stop="$emit('toggle-selection', folder.id)"
-          >
-            <UCheckbox
-              :model-value="selectedItems.includes(folder.id)"
-              @update:model-value="() => $emit('toggle-selection', folder.id)"
-            />
-          </div>
+          @click.stop
+        >
+          <UCheckbox
+            :model-value="selectedItems.includes(folder.id)"
+            :aria-label="`Select ${folder.displayName}`"
+            @update:model-value="() => $emit('toggle-selection', folder.id)"
+          />
+        </div>
 
         <div class="p-5 flex flex-col h-full">
           <div class="mb-4">
@@ -77,17 +72,18 @@
               <span>{{ folder.size || '0 B' }}</span>
           </div>
 
-            <div class="flex items-center justify-end" @click.stop>
+            <div v-if="!moveMode" class="flex items-center justify-end" @click.stop>
               <UDropdownMenu :items="getDropdownMenuItems()">
                 <UButton
-                  variant="soft"
+                  icon="lucide:more-horizontal"
+                  variant="ghost"
+                  color="neutral"
                   size="sm"
+                  square
                   aria-label="More actions"
-                  class="h-8 w-8 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px] p-0"
+                  class="pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
                   @click.stop
-                >
-                  <UIcon name="lucide:more-vertical" class="w-4 h-4 text-[var(--text-tertiary)]" />
-                </UButton>
+                />
               </UDropdownMenu>
             </div>
           </div>

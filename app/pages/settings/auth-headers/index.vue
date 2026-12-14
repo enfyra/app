@@ -2,7 +2,7 @@
   <div class="eapp-page-constrained-wide w-full">
     <DataTableSettingsTable
       header-name="Authentication Headers"
-      header-description="Choose which request headers authenticate through native Enfyra PAT or JWT verification. Headers are checked from highest priority to lowest priority."
+      header-description="Choose which request headers authenticate through native Enfyra PAT or JWT verification. Headers are checked in ascending priority order (lower numbers first)."
       :data="headers"
       :bulk-action="bulkDelete"
       :columns="columns"
@@ -15,7 +15,7 @@
       <template #toolbar-actions>
         <div class="flex items-center gap-2 text-xs text-[var(--text-tertiary)]">
           <span class="inline-flex items-center gap-1.5">
-            <span class="size-2 rounded-full bg-[var(--state-success-solid-bg)]" />
+            <span class="size-2 rounded-full bg-[var(--status-success-base)]" />
             {{ activeCount }} active
           </span>
         </div>

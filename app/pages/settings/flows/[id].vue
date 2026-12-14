@@ -297,7 +297,7 @@ async function loadFlow() {
 }
 
 const EXEC_LIMIT = 10;
-const EXEC_FIELDS = 'id,status,startedAt,completedAt,duration,currentStep';
+const EXEC_FIELDS = computed(() => `${getIdFieldName()},status,startedAt,completedAt,duration,currentStep`);
 const latestExecution = ref<Record<string, any> | null>(null);
 const executionTotal = ref<number | undefined>(undefined);
 const { executeWithResult: fetchExecApi } = useApi<{ data: Record<string, any>[]; meta?: { filterCount?: number } }>(
@@ -327,9 +327,10 @@ const {
   total: executionTotal,
   getCursor: getId,
   async fetchPage(cursor, limit) {
+    const idField = getIdFieldName();
     const filter: Record<string, any> = { flow: { _eq: flowId.value } };
-    if (cursor !== null) filter.id = { _lt: cursor };
-    const result = await fetchExecApi({ query: { filter: JSON.stringify(filter), sort: '-id', limit, fields: EXEC_FIELDS } });
+    if (cursor !== null) filter[idField] = { _lt: cursor };
+    const result = await fetchExecApi({ query: { filter: JSON.stringify(filter), sort: `-${idField}`, limit, fields: EXEC_FIELDS.value } });
     return result.ok ? result.data.data : null;
   },
 });
@@ -353,7 +354,7 @@ const { executeWithResult: fetchLatestExecDetail } = useApi<FeatureCollection<Fe
       getId(latest),
       getIdFieldName(),
     );
-    return `/enfyra_flow_execution?filter=${encodeURIComponent(JSON.stringify(filter))}&fields=id,status,completedSteps,currentStep,error&limit=1`;
+    return `/enfyra_flow_execution?filter=${encodeURIComponent(JSON.stringify(filter))}&fields=${getIdFieldName()},status,completedSteps,currentStep,error&limit=1`;
   },
   { errorContext: "Fetch Latest Exec Detail" }
 );
@@ -404,7 +405,7 @@ const {
 const { executeWithResult: deleteStepApi } = useApi(() => `/enfyra_flow_step`, { method: "delete", errorContext: "Delete Step" });
 const { executeWithResult: fetchStepDetail } = useApi<FeatureCollection<FlowStep>>(
   () => `/enfyra_flow_step?filter={"${getIdFieldName()}":{"_eq":"${editingStepId.value}"}}&fields=${FLOW_STEP_EDITOR_FIELDS}&limit=1`,
-  { errorContext: "Fetch Flow Step", immediate: false }
+  { errorContext: "Fetch Flow Step" }
 );
 const { executeWithResult: testStepApi } = useApi(() => `/admin/test/run`, {
   method: "post",
@@ -560,7 +561,7 @@ watch(flowId, (nextId, previousId) => {
 async function saveFlowSettings() {
   if (saveFlowPending.value) return;
   const body = { ...editForm.value };
-  delete body.id;
+  delete body[getIdFieldName()];
   delete body.steps;
   delete body.triggers;
   delete body.createdAt;
@@ -741,7 +742,7 @@ async function onSelectStep(step: any | null) {
     timeout: step.timeout || 5000,
     onError: step.onError || 'stop',
     retryAttempts: step.retryAttempts || 0,
-    parentId: step.parentId || step.parent?.id || null,
+    parentId: step.parentId || getId(step.parent) || null,
     ...(step.branch ? { branch: step.branch } : {}),
   };
   stepFormSnapshot.value = JSON.stringify(stepForm.value);
@@ -785,10 +786,10 @@ async function handleMoveStep(stepId: any, direction: number) {
   const sorted = steps.value;
   const current = sorted.find((s: any) => String(getId(s)) === String(stepId));
   if (!current) return;
-  const parentId = current.parentId || current.parent?.id || null;
+  const parentId = current.parentId || getId(current.parent) || null;
   const branch = current.branch || null;
   const group = sorted.filter((s: any) => {
-    const sp = s.parentId || s.parent?.id || null;
+    const sp = s.parentId || getId(s.parent) || null;
     const sb = s.branch || null;
     return String(sp) === String(parentId) && sb === branch;
   });
@@ -940,7 +941,7 @@ async function saveStep() {
       onError: stepForm.value.onError || 'stop',
       retryAttempts: stepForm.value.retryAttempts || 0,
       isEnabled: stepForm.value.isEnabled !== false,
-      parent: stepForm.value.parentId ? { id: stepForm.value.parentId } : null,
+      parent: stepForm.value.parentId ? { [getIdFieldName()]: stepForm.value.parentId } : null,
       branch: stepForm.value.parentId ? stepForm.value.branch : null,
     };
     if (editingStepId.value) {

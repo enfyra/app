@@ -53,33 +53,52 @@
               <span class="min-w-0 flex-1 line-clamp-2 [overflow-wrap:anywhere]">{{ previewPageHeader.title }}</span>
             </span>
           </template>
-          <template v-if="previewHeaderActions.length > 0" #links>
+          <template v-if="visiblePreviewHeaderActions.length > 0" #links>
             <div class="flex flex-wrap items-center justify-end gap-2">
               <UButton
-                v-for="action in previewHeaderActions"
+                v-for="action in visiblePreviewHeaderActions"
                 :key="action.id"
-                :label="action.label"
-                :icon="action.icon"
-                :variant="action.variant || 'solid'"
-                :color="action.color || 'primary'"
-                :disabled="action.disabled"
+                :label="unref(action.label)"
+                :icon="unref(action.icon)"
+                :variant="unref(action.variant) || 'solid'"
+                :color="unref(action.color) || 'primary'"
+                :disabled="Boolean(unref(action.disabled))"
+                :loading="Boolean(unref(action.loading))"
                 @click="handlePreviewHeaderActionClick(action)"
               />
             </div>
           </template>
         </UPageHeader>
 
-        <div v-if="previewHeaderActions.length > 0 && !previewPageHeader" class="flex flex-wrap items-center justify-end gap-2">
+        <div v-if="visiblePreviewHeaderActions.length > 0 && !previewPageHeader" class="flex flex-wrap items-center justify-end gap-2">
           <UButton
-            v-for="action in previewHeaderActions"
+            v-for="action in visiblePreviewHeaderActions"
             :key="action.id"
-            :label="action.label"
-            :icon="action.icon"
-            :variant="action.variant || 'solid'"
-            :color="action.color || 'primary'"
-            :disabled="action.disabled"
+            :label="unref(action.label)"
+            :icon="unref(action.icon)"
+            :variant="unref(action.variant) || 'solid'"
+            :color="unref(action.color) || 'primary'"
+            :disabled="Boolean(unref(action.disabled))"
+            :loading="Boolean(unref(action.loading))"
             @click="handlePreviewHeaderActionClick(action)"
           />
+        </div>
+
+        <div v-if="visiblePreviewSubHeaderActions.length > 0" class="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--border-subtle)] bg-[var(--surface-muted)] px-3 py-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <UButton
+              v-for="action in visiblePreviewSubHeaderActions"
+              :key="action.id"
+              :label="unref(action.label)"
+              :icon="unref(action.icon)"
+              :variant="unref(action.variant) || 'outline'"
+              :color="unref(action.color) || 'neutral'"
+              size="sm"
+              :disabled="Boolean(unref(action.disabled))"
+              :loading="Boolean(unref(action.loading))"
+              @click="handlePreviewHeaderActionClick(action)"
+            />
+          </div>
         </div>
 
         <component :is="previewComponent" v-if="isValidComponent" />
@@ -101,7 +120,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, markRaw } from 'vue';
+import { markRaw, onBeforeUnmount, ref, unref, watch } from 'vue';
 import { useDynamicComponent } from '../../composables/dynamic/useDynamicComponent';
 import { useExtensionPerf } from '../../composables/dynamic/useExtensionPerf';
 
@@ -149,7 +168,14 @@ const isValidComponent = computed(() => {
           previewComponent.value.template !== undefined);
 });
 
-const { loadExtensionComponentPreview } = useDynamicComponent();
+const visiblePreviewHeaderActions = computed(() =>
+  previewHeaderActions.value.filter((action) => unref(action?.show) !== false),
+);
+const visiblePreviewSubHeaderActions = computed(() =>
+  previewSubHeaderActions.value.filter((action) => unref(action?.show) !== false),
+);
+
+const { loadExtensionComponentPreview, restoreExtensionGlobals } = useDynamicComponent();
 const perf = useExtensionPerf();
 
 const { execute: executePreviewApi, error: previewApiError } = useApi<{
@@ -169,7 +195,12 @@ function clearPreview() {
   previewHeaderActions.value = [];
   previewSubHeaderActions.value = [];
   previewPageHeader.value = null;
+  void restoreExtensionGlobals();
 }
+
+onBeforeUnmount(() => {
+  void restoreExtensionGlobals();
+});
 
 function handlePreviewHeaderActionClick(action: any) {
   action.onClick?.();

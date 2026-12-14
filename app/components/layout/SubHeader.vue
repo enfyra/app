@@ -15,17 +15,19 @@
 
           <UButton
             v-else
-            v-bind="getHeaderActionButtonProps(action, isMobile || isTablet)"
-            :variant="resolveHeaderActionVariant(action, { fallback: 'soft', hideLabel: isMobile || isTablet, shaped: !isDesktop })"
+            v-bind="getHeaderActionButtonProps(action, isMobile)"
+            :variant="resolveHeaderActionVariant(action, { fallback: 'soft', hideLabel: isMobile, shaped: !isDesktop })"
             :color="
               (isRef(action.color) ? unref(action.color) : action.color) ||
               'neutral'
             "
-            :size="(isMobile || isTablet) ? 'lg' : action.size || 'md'"
+            :size="isMobile ? 'lg' : action.size || 'md'"
             :loading-auto="true"
-            :square="isHeaderActionIconOnly(action, isMobile || isTablet)"
+            :square="isHeaderActionIconOnly(action, isMobile)"
+            :aria-label="action.ariaLabel || unref(action.label) || action.id"
+            :title="isMobile ? unref(action.label) || action.ariaLabel || action.id : undefined"
             @click="handleSubHeaderActionClick(action)"
-            :class="getHeaderActionButtonClass(action, isMobile || isTablet)"
+            :class="getHeaderActionButtonClass(action, isMobile)"
           />
         </PermissionGate>
       </template>
@@ -43,17 +45,19 @@
 
           <UButton
             v-else
-            v-bind="getHeaderActionButtonProps(action, isMobile || isTablet)"
-            :variant="resolveHeaderActionVariant(action, { fallback: 'soft', hideLabel: isMobile || isTablet, shaped: !isDesktop })"
+            v-bind="getHeaderActionButtonProps(action, isMobile)"
+            :variant="resolveHeaderActionVariant(action, { fallback: 'soft', hideLabel: isMobile, shaped: !isDesktop })"
             :color="
               (isRef(action.color) ? unref(action.color) : action.color) ||
               'neutral'
             "
-            :size="(isMobile || isTablet) ? 'lg' : action.size || 'md'"
+            :size="isMobile ? 'lg' : action.size || 'md'"
             :loading-auto="true"
-            :square="isHeaderActionIconOnly(action, isMobile || isTablet)"
+            :square="isHeaderActionIconOnly(action, isMobile)"
+            :aria-label="action.ariaLabel || unref(action.label) || action.id"
+            :title="isMobile ? unref(action.label) || action.ariaLabel || action.id : undefined"
             @click="handleSubHeaderActionClick(action)"
-            :class="getHeaderActionButtonClass(action, isMobile || isTablet)"
+            :class="getHeaderActionButtonClass(action, isMobile)"
           />
         </PermissionGate>
       </template>
@@ -67,15 +71,7 @@
 <script setup lang="ts">
 import type { HeaderAction } from '~/types/ui';
 
-interface Props {
-  accentPosition?: 'top' | 'bottom';
-}
-
-withDefaults(defineProps<Props>(), {
-  accentPosition: 'bottom',
-});
-
-const { isMobile, isTablet } = useScreen();
+const { isMobile } = useScreen();
 const { isDesktop, menuActions, leftActions, rightActions, runAction } = useSubHeaderActionPresentation();
 
 const hasRightActions = computed(() => {

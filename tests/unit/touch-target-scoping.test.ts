@@ -24,7 +24,6 @@ const compactComponents = [
   'components/form/permission/Group.vue',
   'components/form/permission/RoutePicker.vue',
   'components/guard/TreeNode.vue',
-  'components/log/LogDetailViewer.vue',
   'components/menu/MenuVisualEditorItem.vue',
   'components/permission/PermissionManager.vue',
   'components/column-rule/ManageModal.vue',

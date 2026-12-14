@@ -36,7 +36,7 @@ export function useSharedHelperEditor(optionsSource: MaybeRefOrGetter<SharedHelp
   const dirty = computed(() => ready.value && JSON.stringify(form.value) !== original.value);
   const busy = computed(() => saving.value || deleting.value || resetting.value || testing.value);
   const invocation = computed(() => buildHelperInvocation(form.value.name || 'helper_name'));
-  const { executeWithResult: fetchRecord, cancel: cancelRead } = useApi<SharedHelperListResponse>('/enfyra_helper', { immediate: false, errorContext: 'Load Helper' });
+  const { executeWithResult: fetchRecord, cancel: cancelRead } = useApi<SharedHelperListResponse>('/enfyra_helper', { errorContext: 'Load Helper' });
   const { executeWithResult: write } = useApi<SharedHelperListResponse>('/enfyra_helper', { method: options.value.mode === 'create' ? 'post' : 'patch', errorContext: 'Save Helper' });
   const { executeWithResult: remove } = useApi('/enfyra_helper', { method: 'delete', errorContext: 'Delete Helper' });
   const { executeWithResult: executeTest, cancel: cancelTest } = useApi<SharedHelperTestResponse>('/admin/test/run', { method: 'post', errorContext: 'Test Helper' });

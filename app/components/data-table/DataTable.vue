@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<DataTableProps<TRow>>(), {
   showColumnVisibility: true,
   enableRowSelection: false,
   rowSelectionMode: 'multiple',
+  bordered: true,
+  syncUrlPage: true,
 })
 
 defineSlots<DataTableSlots<TRow>>()
@@ -26,7 +28,7 @@ const emit = defineEmits<{
 }>()
 
 const slots = useSlots()
-const wrapperKeys = new Set(['contextMenuItems', 'showColumnVisibility', 'enableRowSelection', 'rowSelectionMode', 'selectedRowIds', 'selectionDisabled', 'selectOnRowClick', 'headerName', 'headerDescription', 'recordCount', 'onSelect', 'onContextmenu', 'class', 'ui', 'data', 'columns', 'loading', 'watchOptions', 'paginationConfig', 'page', 'sorting', 'columnVisibility', 'rowSelection', 'rowSelectionOptions', 'reload', 'reloadLoading', 'searchable', 'searchPlaceholder', 'searchLabel', 'search'])
+const wrapperKeys = new Set(['contextMenuItems', 'showColumnVisibility', 'enableRowSelection', 'rowSelectionMode', 'selectedRowIds', 'selectionDisabled', 'selectOnRowClick', 'headerName', 'headerDescription', 'recordCount', 'onSelect', 'onContextmenu', 'class', 'ui', 'data', 'columns', 'loading', 'watchOptions', 'paginationConfig', 'page', 'sorting', 'columnVisibility', 'rowSelection', 'rowSelectionOptions', 'reload', 'reloadLoading', 'searchable', 'searchPlaceholder', 'searchLabel', 'search', 'syncUrlPage', 'bordered'])
 const search = defineModel<string>('search', { default: '' })
 const explicitTotal = computed(() => {
   if (typeof props.recordCount === 'number') return props.recordCount
@@ -34,6 +36,7 @@ const explicitTotal = computed(() => {
   return typeof total === 'number' && total >= 0 ? total : undefined
 })
 const recordCount = computed(() => explicitTotal.value ?? props.data.length)
+const recordCountLabel = computed(() => `${recordCount.value.toLocaleString()} ${recordCount.value === 1 ? 'record' : 'records'}`)
 const showRecordCount = computed(() => props.paginationConfig?.mode !== 'cursor' || explicitTotal.value !== undefined)
 const tableOptions = computed(() => {
   const options: TableProps<TRow> = {}
@@ -48,16 +51,17 @@ const page = defineModel<number>('page', { default: 1 })
 const route = useRoute()
 const router = useRouter()
 const isOffsetPagination = computed(() => Boolean(props.paginationConfig && props.paginationConfig.mode !== 'cursor'))
+const shouldSyncUrlPage = computed(() => isOffsetPagination.value && props.syncUrlPage !== false)
 
 watch(() => route?.query?.page, (queryPage, previousQueryPage) => {
-  if (!isOffsetPagination.value) return
+  if (!shouldSyncUrlPage.value) return
   if (queryPage === undefined && previousQueryPage === undefined) return
   const nextPage = Math.max(1, Math.floor(Number(queryPage) || 1))
   if (page.value !== nextPage) page.value = nextPage
 }, { immediate: true })
 
 watch(page, (nextPage) => {
-  if (!isOffsetPagination.value || !route) return
+  if (!shouldSyncUrlPage.value || !route) return
   const normalizedPage = Math.max(1, Math.floor(Number(nextPage) || 1))
   const currentQueryPage = Math.max(1, Math.floor(Number(route.query?.page) || 1))
   if (normalizedPage === currentQueryPage && (normalizedPage > 1 || route.query?.page === undefined)) return
@@ -145,17 +149,47 @@ watch(() => props.data, (rows) => {
 })
 const menuItems = shallowRef<ContextMenuItem[]>([])
 const menuWrapper = computed(() => props.contextMenuItems ? UContextMenu : 'div')
-const hasActionTier = () => !!slots.toolbar || !!slots['toolbar-actions'] || (props.showColumnVisibility && visibilityItems.value.length > 0) || !!props.reload
-const visibilityItems = computed<DropdownMenuItem[]>(() => tableRef.value?.tableApi?.getAllColumns()
-  .filter(column => column.getCanHide())
-  .map(column => ({
-    id: column.id,
-    type: 'checkbox' as const,
-    label: typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id,
-    checked: column.getIsVisible(),
-    onUpdateChecked: (checked: boolean) => column.toggleVisibility(checked),
-    onSelect: (event: Event) => event.preventDefault(),
-  })) ?? [])
+const hasActionTier = () => !!slots.toolbar || !!slots['toolbar-actions'] || (props.showColumnVisibility && hasHideableColumns.value) || !!props.reload
+const hideableColumns = computed(() => tableRef.value?.tableApi?.getAllColumns().filter(column => column.getCanHide()) ?? [])
+const hasHideableColumns = computed(() => hideableColumns.value.length > 0)
+const hasHiddenColumns = computed(() => hideableColumns.value.some(column => !column.getIsVisible()))
+const visibilityItems = computed<DropdownMenuItem[][]>(() => {
+  const columnsList = hideableColumns.value
+  if (!columnsList.length) return []
+  const visibleCount = columnsList.filter(column => column.getIsVisible()).length
+  const toggleGroup: DropdownMenuItem[] = columnsList.map((column) => {
+    const visible = column.getIsVisible()
+    return {
+      id: column.id,
+      type: 'checkbox' as const,
+      label: typeof column.columnDef.header === 'string' ? column.columnDef.header : column.id,
+      checked: visible,
+      disabled: visible && visibleCount <= 1,
+      onUpdateChecked: (checked: boolean) => {
+        if (!checked && visibleCount <= 1) return
+        column.toggleVisibility(checked)
+      },
+      onSelect: (event: Event) => event.preventDefault(),
+    }
+  })
+  if (!hasHiddenColumns.value) return [toggleGroup]
+  return [
+    toggleGroup,
+    [{
+      id: '__reset-columns',
+      label: 'Reset columns',
+      icon: 'lucide:rotate-ccw',
+      onSelect: () => {
+        columnVisibility.value = {}
+      },
+    }],
+  ]
+})
+
+function clearSearch() {
+  search.value = ''
+  emit('search', '')
+}
 
 const columns = computed<ColumnDef<TRow>[]>(() => props.columns.map((column) => {
   const id = String(column.id ?? ('accessorKey' in column ? column.accessorKey : '') ?? '')
@@ -229,26 +263,26 @@ defineExpose({
 </script>
 
 <template>
-  <div ref="tableScope" class="eapp-data-table min-w-0 w-full overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-structural)] bg-default">
+  <div ref="tableScope" :class="['eapp-data-table min-w-0 w-full overflow-hidden bg-default', props.bordered === false ? 'border-0 rounded-none' : 'rounded-[var(--radius-card)] border border-[var(--border-structural)]', props.class]">
     <span v-if="skeletonActive" role="status" class="sr-only">Loading records...</span>
-    <div class="eapp-table-toolbar flex flex-col border-b border-[var(--border-structural)] bg-[var(--surface-header)]">
+    <div :class="['eapp-table-toolbar flex flex-col border-b border-[var(--border-structural)]', props.bordered === false ? 'bg-transparent' : 'bg-[var(--surface-header)]']">
       <div class="flex flex-wrap items-center md:flex-nowrap">
         <div class="flex min-h-11 min-w-0 flex-1 items-center px-3 py-2 md:min-h-14 md:px-4 md:py-3">
           <div class="min-w-0">
             <div class="flex min-w-0 items-center gap-3">
               <span class="eapp-table-title min-w-0 truncate text-sm font-semibold text-highlighted" :title="props.headerName">{{ props.headerName }}</span>
-              <UBadge v-if="showRecordCount" color="neutral" variant="subtle" :label="`${recordCount.toLocaleString()} records`" aria-live="polite" class="hidden shrink-0 md:inline-flex" />
+              <UBadge v-if="showRecordCount" color="neutral" variant="subtle" :label="recordCountLabel" aria-live="polite" class="hidden shrink-0 md:inline-flex" />
             </div>
             <span v-if="props.headerDescription" class="mt-0.5 block max-w-full truncate text-xs text-muted" :title="props.headerDescription">{{ props.headerDescription }}</span>
           </div>
         </div>
         <div class="flex min-h-11 w-full min-w-0 items-center gap-2 border-t border-[var(--border-structural)] px-3 py-2 md:min-h-14 md:w-auto md:border-t-0 md:px-4 md:py-3" :class="hasActionTier() ? undefined : 'md:hidden'">
-          <UBadge v-if="showRecordCount" color="neutral" variant="subtle" :label="`${recordCount.toLocaleString()} records`" class="shrink-0 md:hidden" aria-hidden="true" />
+          <UBadge v-if="showRecordCount" color="neutral" variant="subtle" :label="recordCountLabel" class="shrink-0 md:hidden" aria-hidden="true" />
           <div v-if="hasActionTier()" class="ml-auto flex min-h-8 min-w-0 items-center justify-end gap-2">
             <slot name="toolbar" :table-api="tableRef?.tableApi" />
             <slot name="toolbar-actions" :table-api="tableRef?.tableApi" />
             <UDropdownMenu
-              v-if="props.showColumnVisibility && visibilityItems.length"
+              v-if="props.showColumnVisibility && hasHideableColumns"
               :items="visibilityItems"
               :content="{ align: 'end' }"
               :ui="{ item: 'cursor-pointer pointer-coarse:min-h-[44px]' }"
@@ -328,7 +362,26 @@ defineExpose({
           <span v-else role="status" class="sr-only">Loading records...</span>
         </template>
         <template v-if="!slots.empty" #empty>
-          <CommonEmptyState v-if="!props.loading" variant="naked" title="No data available" description="There are no records to display" icon="lucide:database" size="sm" />
+          <CommonEmptyState
+            v-if="!props.loading"
+            variant="naked"
+            :title="props.searchable && search.trim() ? 'No matching records' : 'No data available'"
+            :description="props.searchable && search.trim() ? 'Try adjusting or clearing your search.' : 'There are no records to display'"
+            :icon="props.searchable && search.trim() ? 'lucide:search-x' : 'lucide:database'"
+            size="sm"
+          >
+            <UButton
+              v-if="props.searchable && search.trim()"
+              type="button"
+              size="sm"
+              variant="outline"
+              color="neutral"
+              icon="lucide:x"
+              @click="clearSearch"
+            >
+              Clear search
+            </UButton>
+          </CommonEmptyState>
         </template>
       </UTable>
     </component>

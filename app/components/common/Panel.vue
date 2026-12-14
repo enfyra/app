@@ -19,7 +19,7 @@ const props = withDefaults(defineProps<{
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>();
 const slots = useSlots();
-const tabHeaderUi = { list: 'border-b-0 mb-0 shadow-none', indicator: '!bottom-0' };
+const tabHeaderUi = { list: 'w-full border-b-0 mb-0 shadow-none', indicator: '!bottom-0' };
 
 const normalizedSections = computed(() => props.sections.map(section => ({
   ...section,
@@ -103,9 +103,9 @@ function selectSection(value: string | number) {
             :content="false"
             variant="link"
             :ui="{
-              root: 'gap-0',
+              root: 'w-full gap-0',
               ...(props.framed ? {} : { content: '!mt-0 !p-0' }),
-              list: ['min-w-0 overflow-x-auto overflow-y-hidden border-b-0 bg-transparent shadow-none', props.framed ? 'px-3 md:px-5' : 'px-0'].join(' '),
+              list: ['w-full min-w-0 overflow-x-auto overflow-y-hidden border-b-0 bg-transparent shadow-none', props.framed ? 'px-3 md:px-5' : 'px-0'].join(' '),
               indicator: '!bottom-0',
             }"
             @update:model-value="selectSection"

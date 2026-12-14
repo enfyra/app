@@ -8,6 +8,8 @@ interface Props {
   description?: string;
   folders?: any[];
   files?: any[];
+  folderTotal?: number;
+  fileTotal?: number;
   foldersLoading?: boolean;
   filesLoading?: boolean;
   emptyTitle?: string;
@@ -179,6 +181,9 @@ const canMoveHere = computed(() =>
   (!moveState.value.selectedFolderIds.length || hasPermission('/enfyra_folder', 'PATCH')),
 );
 
+const displayedFolderTotal = computed(() => props.folderTotal ?? props.folders.length);
+const displayedFileTotal = computed(() => props.fileTotal ?? props.files.length);
+
 const panelSections = computed<PanelSection[]>(() => [{
   value: 'library',
   title: props.title,
@@ -307,7 +312,7 @@ watch([loadedIds, isBusy], ([ids]) => {
             </h3>
           </div>
           <span class="text-sm text-[var(--text-tertiary)]">
-            {{ props.folders.length }}
+            {{ displayedFolderTotal }}
           </span>
         </div>
 
@@ -337,7 +342,7 @@ watch([loadedIds, isBusy], ([ids]) => {
             </h3>
           </div>
           <span class="text-sm text-[var(--text-tertiary)]">
-            {{ props.files.length }}
+            {{ displayedFileTotal }}
           </span>
         </div>
 
@@ -375,7 +380,7 @@ watch([loadedIds, isBusy], ([ids]) => {
     </div>
     </template>
     <template #footer>
-      <p class="text-xs text-muted">{{ props.folders.length }} folders · {{ props.files.length }} files</p>
+      <p class="text-xs text-muted">{{ displayedFolderTotal }} {{ displayedFolderTotal === 1 ? 'folder' : 'folders' }} · {{ displayedFileTotal }} {{ displayedFileTotal === 1 ? 'file' : 'files' }}</p>
     </template>
   </CommonPanel>
   </div>

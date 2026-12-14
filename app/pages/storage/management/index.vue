@@ -133,6 +133,8 @@ async function handleRefreshItems() {
       description="Organize your files and documents efficiently"
       :folders="folders"
       :files="files"
+      :folder-total="folderTotal"
+      :file-total="fileTotal"
       :folders-loading="rootPending"
       :files-loading="filesPending"
       empty-title="No items yet"

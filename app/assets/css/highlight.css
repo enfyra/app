@@ -9,7 +9,7 @@
 
 .hljs-comment,
 .hljs-quote {
-  color: #6a9955;
+  color: #008000;
   font-style: italic;
 }
 
@@ -17,66 +17,63 @@
 .hljs-selector-tag,
 .hljs-literal,
 .hljs-section,
-.hljs-link {
-  color: #569cd6;
+.hljs-link,
+.hljs-meta,
+.hljs-meta-keyword {
+  color: #0000ff;
 }
 
 .hljs-function,
 .hljs-title {
-  color: #dcdcaa;
+  color: #795e26;
 }
 
 .hljs-string,
 .hljs-template-variable {
-  color: #ce9178;
+  color: #a31515;
 }
 
 .hljs-number,
 .hljs-regexp {
-  color: #b5cea8;
+  color: #098658;
 }
 
 .hljs-variable,
-.hljs-attr {
-  color: #9cdcfe;
+.hljs-attr,
+.hljs-params,
+.hljs-property,
+.hljs-attribute {
+  color: #001080;
 }
 
 .hljs-built_in,
 .hljs-class,
 .hljs-type {
-  color: #4ec9b0;
+  color: #267f99;
 }
 
-.hljs-meta,
-.hljs-meta-keyword {
-  color: #569cd6;
-}
-
-.hljs-tag {
-  color: #808080;
-}
-
-.hljs-name {
-  color: #569cd6;
+.hljs-tag,
+.hljs-name,
+.hljs-selector-class,
+.hljs-selector-id,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: #800000;
 }
 
 .hljs-operator,
 .hljs-symbol {
-  color: #d4d4d4;
-}
-
-.hljs-params {
-  color: #9cdcfe;
+  color: #383a42;
 }
 
 .hljs-addition {
-  background-color: #1e4620;
-  color: #b5cea8;
+  background-color: #e6ffec;
+  color: #116329;
 }
 
 .hljs-deletion {
-  background-color: #4b1818;
-  color: #d16969;
+  background-color: #ffebe9;
+  color: #82071e;
 }
 
 .hljs-emphasis {
@@ -87,74 +84,40 @@
   font-weight: bold;
 }
 
-.hljs-selector-class,
-.hljs-selector-id,
-.hljs-selector-attr,
-.hljs-selector-pseudo {
-  color: #d7ba7d;
-}
-
-.hljs-property {
-  color: #9cdcfe;
-}
-
-.hljs-attr,
-.hljs-attribute {
-  color: #9cdcfe;
-}
-
 .language-javascript .hljs-keyword,
 .language-typescript .hljs-keyword,
 .language-js .hljs-keyword,
-.language-ts .hljs-keyword {
-  color: #569cd6;
-}
-
-.language-python .hljs-keyword {
-  color: #569cd6;
-}
-
-.language-python .hljs-built_in {
-  color: #4ec9b0;
-}
-
-.language-css .hljs-selector-tag {
-  color: #d7ba7d;
-}
-
-.language-css .hljs-attribute {
-  color: #9cdcfe;
-}
-
-.language-html .hljs-tag {
-  color: #808080;
-}
-
+.language-ts .hljs-keyword,
+.language-python .hljs-keyword,
+.language-sql .hljs-keyword,
 .language-html .hljs-name {
-  color: #569cd6;
+  color: #0000ff;
 }
 
-.language-html .hljs-attr {
-  color: #9cdcfe;
-}
-
-.language-sql .hljs-keyword {
-  color: #569cd6;
-}
-
+.language-python .hljs-built_in,
 .language-sql .hljs-type {
-  color: #4ec9b0;
+  color: #267f99;
+}
+
+.language-css .hljs-selector-tag,
+.language-html .hljs-tag {
+  color: #800000;
+}
+
+.language-css .hljs-attribute,
+.language-html .hljs-attr {
+  color: #001080;
 }
 
 .language-bash .hljs-built_in,
 .language-sh .hljs-built_in {
-  color: #dcdcaa;
+  color: #795e26;
 }
 
 .hljs-ln-numbers {
   text-align: right;
-  color: #858585;
-  border-right: 1px solid #333;
+  color: #6b7280;
+  border-right: 1px solid var(--border-default);
   padding-right: 0.5rem;
   margin-right: 0.75rem;
   user-select: none;
@@ -162,4 +125,94 @@
 
 .hljs-ln-code {
   padding-left: 0.5rem;
+}
+
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: #6a9955;
+}
+
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-literal,
+.dark .hljs-section,
+.dark .hljs-link,
+.dark .hljs-meta,
+.dark .hljs-meta-keyword,
+.dark .hljs-name,
+.dark .language-javascript .hljs-keyword,
+.dark .language-typescript .hljs-keyword,
+.dark .language-js .hljs-keyword,
+.dark .language-ts .hljs-keyword,
+.dark .language-python .hljs-keyword,
+.dark .language-sql .hljs-keyword,
+.dark .language-html .hljs-name {
+  color: #569cd6;
+}
+
+.dark .hljs-function,
+.dark .hljs-title,
+.dark .language-bash .hljs-built_in,
+.dark .language-sh .hljs-built_in {
+  color: #dcdcaa;
+}
+
+.dark .hljs-string,
+.dark .hljs-template-variable {
+  color: #ce9178;
+}
+
+.dark .hljs-number,
+.dark .hljs-regexp {
+  color: #b5cea8;
+}
+
+.dark .hljs-variable,
+.dark .hljs-attr,
+.dark .hljs-params,
+.dark .hljs-property,
+.dark .hljs-attribute,
+.dark .language-css .hljs-attribute,
+.dark .language-html .hljs-attr {
+  color: #9cdcfe;
+}
+
+.dark .hljs-built_in,
+.dark .hljs-class,
+.dark .hljs-type,
+.dark .language-python .hljs-built_in,
+.dark .language-sql .hljs-type {
+  color: #4ec9b0;
+}
+
+.dark .hljs-tag,
+.dark .language-html .hljs-tag {
+  color: #808080;
+}
+
+.dark .hljs-operator,
+.dark .hljs-symbol {
+  color: #d4d4d4;
+}
+
+.dark .hljs-addition {
+  background-color: #1e4620;
+  color: #b5cea8;
+}
+
+.dark .hljs-deletion {
+  background-color: #4b1818;
+  color: #d16969;
+}
+
+.dark .hljs-selector-class,
+.dark .hljs-selector-id,
+.dark .hljs-selector-attr,
+.dark .hljs-selector-pseudo,
+.dark .language-css .hljs-selector-tag {
+  color: #d7ba7d;
+}
+
+.dark .hljs-ln-numbers {
+  color: #858585;
 }

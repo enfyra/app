@@ -19,7 +19,6 @@ export function useRoutes() {
         sort: 'path'
       },
       errorContext: 'Fetch Routes',
-      immediate: false
     });
     return routesApi;
   }

@@ -1,3 +1,4 @@
+const syncViewportHandlers = new Set<() => void>();
 let listenerRegistered = false;
 let resizeFrame: number | null = null;
 
@@ -10,15 +11,24 @@ export function useScreen() {
     height.value = window.innerHeight;
   }
 
-  if (import.meta.client && !listenerRegistered) {
-    listenerRegistered = true;
-    window.addEventListener("resize", () => {
-      if (resizeFrame !== null) return;
-      resizeFrame = requestAnimationFrame(() => {
-        resizeFrame = null;
-        syncViewport();
-      });
-    }, { passive: true });
+  if (import.meta.client) {
+    syncViewportHandlers.add(syncViewport);
+    onScopeDispose(() => {
+      syncViewportHandlers.delete(syncViewport);
+    });
+
+    if (!listenerRegistered) {
+      listenerRegistered = true;
+      window.addEventListener("resize", () => {
+        if (resizeFrame !== null) return;
+        resizeFrame = requestAnimationFrame(() => {
+          resizeFrame = null;
+          for (const handler of syncViewportHandlers) {
+            handler();
+          }
+        });
+      }, { passive: true });
+    }
   }
 
   const instance = getCurrentInstance();

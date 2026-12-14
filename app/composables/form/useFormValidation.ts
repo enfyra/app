@@ -1,6 +1,6 @@
 export function useFormValidation(tableName: string) {
   const { validate } = useSchema(tableName);
-  const formEditorRegistry = useFormEditorRegistry();
+  const formEditorRegistry = useFormEditorRegistry(tableName);
   const notify = useNotify();
 
   async function validateForm(

@@ -67,7 +67,7 @@ const tableMenuItems = computed<DropdownMenuItem[]>(() => [
     onUpdateChecked: () => changeTable(table),
   })),
 ]);
-const listFields = 'id,tableName,recordId,action,fromVersion,toVersion,restoredFrom,changedByEmail,changedBySource,createdAt';
+const listFields = computed(() => `${getIdFieldName()},tableName,recordId,action,fromVersion,toVersion,restoredFrom,changedByEmail,changedBySource,createdAt`);
 const total = ref<number | undefined>(undefined);
 let inspectionGeneration = 0;
 let active = true;
@@ -90,7 +90,7 @@ const {
     if (recordId.value) filter.recordId = { _eq: recordId.value };
     if (cursor !== null) filter[getIdFieldName()] = { _lt: cursor };
     const countsPopulation = cursor === null;
-    const result = await readHistory({ query: { fields: listFields, filter: Object.keys(filter).length ? filter : undefined, sort: '-id', limit: pageLimit, ...(countsPopulation ? { meta: 'filterCount' } : {}) } });
+    const result = await readHistory({ query: { fields: listFields.value, filter: Object.keys(filter).length ? filter : undefined, sort: `-${getIdFieldName()}`, limit: pageLimit, ...(countsPopulation ? { meta: 'filterCount' } : {}) } });
     if (!result.ok) return null;
     if (countsPopulation) total.value = result.data.meta?.filterCount;
     return result.data.data;
@@ -130,7 +130,7 @@ async function inspect(row: CodeAuditRecord) {
   detailsOpen.value = true;
   entryLoading.value = true;
   try {
-    const result = await readEntry({ query: { fields: `${listFields},previous`, filter: createIdFilter(getId(row)), limit: 1 } });
+    const result = await readEntry({ query: { fields: `${listFields.value},previous`, filter: createIdFilter(getId(row)), limit: 1 } });
     if (!active || token !== inspectionGeneration) return;
     if (!result.ok || !result.data.data[0]) {
       detailsOpen.value = false;
@@ -224,7 +224,7 @@ onBeforeUnmount(() => { active = false; inspectionGeneration++; cancel(); });
             <section class="space-y-2">
               <h3 class="text-sm font-semibold text-highlighted">Source before this change</h3>
               <CommonLoadingState v-if="entryLoading" type="dots" size="sm" />
-              <FormCodeEditorLazy v-else-if="source" :model-value="source" :readonly="true" :language="language" height="220px" />
+              <FormCodeEditorLazy v-else-if="source" :model-value="source" :readonly="true" :test-run="false" :language="language" height="220px" />
               <p v-else class="text-sm text-muted">This entry has no earlier source.</p>
             </section>
             <section v-if="previousFields.length" class="space-y-2">

@@ -4,7 +4,6 @@
       v-for="extension in activeGlobalExtensions"
       :key="extension.key"
       :is="extension.component"
-      :components="extension.component.components"
     />
   </div>
 </template>

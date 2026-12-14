@@ -4,7 +4,7 @@
       v-for="option in options"
       :key="option.value"
       :class="[
-        'relative rounded-xl border p-4 cursor-pointer transition-colors transition-border-color',
+        'relative rounded-xl border p-4 cursor-pointer transition-colors',
         modelValue === option.value
           ? option.activeClass
           : 'border-transparent surface-muted hover:border-[var(--border-default)]',
@@ -33,7 +33,7 @@
             :name="option.icon"
             :class="[
               'w-5 h-5',
-              modelValue === option.value ? 'text-white' : 'text-[var(--text-tertiary)]',
+              modelValue === option.value ? 'text-current' : 'text-[var(--text-tertiary)]',
             ]"
           />
         </div>
@@ -83,7 +83,7 @@ const options = [
     icon: 'lucide:route',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'Protect REST endpoints. Choose one route and optional HTTP methods, or apply it to every route.',
     tags: [
       { label: 'REST', color: 'info' as const },
@@ -97,7 +97,7 @@ const options = [
     icon: 'lucide:braces',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'Protect GraphQL queries and mutations. Choose a table and optionally limit the guard to one operation.',
     tags: [
       { label: 'GraphQL', color: 'warning' as const },

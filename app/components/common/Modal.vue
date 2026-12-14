@@ -65,13 +65,18 @@ function close() {
   isOpen.value = false;
 }
 
-function runAction(action: DialogFooterAction | false | undefined, fallbackClose = false) {
-  if (!action) return;
+async function runAction(action: DialogFooterAction | false | undefined, fallbackClose = false) {
+  if (!action) return undefined;
   if (action.onClick) {
-    return action.onClick();
+    const result = await action.onClick();
+    if (action.closeOnClick === true && result !== false) {
+      close();
+    }
+    return result;
   } else if (action.closeOnClick === true || fallbackClose) {
     close();
   }
+  return undefined;
 }
 
 function actionColor(action: DialogFooterAction, fallback: 'primary' | 'secondary' | 'warning' | 'error' | 'neutral') {
@@ -100,10 +105,10 @@ function actionButtonProps(action: DialogFooterAction) {
     <UModal
       v-if="hasContent"
       v-model:open="isOpen"
-      :handle="props.handle"
+      :dismissible="!props.preventClose"
       :class="props.class"
       :ui="mergedUi"
-      :close="{ color: 'error', variant: 'soft', size: 'md', class: '!h-9 !w-9 !p-0' }"
+      :close="props.preventClose ? false : { color: 'error', variant: 'soft', size: 'md', class: '!h-9 !w-9 !p-0' }"
     >
       <template #title>
         <div v-if="hasTitle" class="flex items-center justify-between w-full" @click.stop>
@@ -127,8 +132,8 @@ function actionButtonProps(action: DialogFooterAction) {
       <template v-if="hasFooter" #footer>
         <div v-if="hasFooter" class="w-full" @click.stop>
           <slot name="footer" />
-          <div v-if="!slots.footer && hasManagedFooter" class="flex w-full items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
+          <div v-if="!slots.footer && hasManagedFooter" class="flex w-full flex-wrap items-center justify-between gap-2 sm:gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
               <div v-if="props.footerHint" class="hidden text-sm text-[var(--text-tertiary)] md:block">
                 {{ props.footerHint }}
               </div>
@@ -154,7 +159,7 @@ function actionButtonProps(action: DialogFooterAction) {
                 @click="runAction(props.dangerAction)"
               />
             </div>
-            <div class="flex items-center justify-end gap-3">
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
               <UButton
                 v-if="props.cancelAction"
                 :label="props.cancelAction.label"

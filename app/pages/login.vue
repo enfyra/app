@@ -164,6 +164,7 @@
                 :required="true"
                 autocomplete="email"
                 :aria-describedby="error.email ? 'email-error' : undefined"
+                @blur="validateEmailField(true)"
               />
               <p v-if="error.email" id="email-error" role="alert" class="text-sm text-[var(--form-error-text)] mt-1.5">{{ error.email }}</p>
             </div>
@@ -174,7 +175,7 @@
               </label>
               <UInput
                 v-model="form.password"
-                type="password"
+                :type="showPassword ? 'text' : 'password'"
                 placeholder="Enter your password"
                 icon="lucide:lock"
                 size="lg"
@@ -184,7 +185,21 @@
                 :required="true"
                 autocomplete="current-password"
                 :aria-describedby="error.password ? 'password-error' : undefined"
-              />
+              >
+                <template #trailing>
+                  <UButton
+                    type="button"
+                    :icon="showPassword ? 'lucide:eye-off' : 'lucide:eye'"
+                    variant="ghost"
+                    color="neutral"
+                    size="xs"
+                    square
+                    :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                    :aria-pressed="showPassword"
+                    @click="showPassword = !showPassword"
+                  />
+                </template>
+              </UInput>
               <p v-if="error.password" id="password-error" role="alert" class="text-sm text-[var(--form-error-text)] mt-1.5">{{ error.password }}</p>
             </div>
 
@@ -279,6 +294,7 @@ const colorMode = useColorMode();
 const { $primaryColor } = useNuxtApp();
 const demoLoading = ref(false);
 const oauthLoadingProvider = ref<OAuthProvider | null>(null);
+const showPassword = ref(false);
 const form = reactive({
   email: "",
   password: "",
@@ -289,6 +305,29 @@ const error = reactive<{ email: string | null; password: string | null }>({
   password: null,
 });
 const loginError = ref<string | null>(null);
+
+function validateEmailField(lazyBlur = false) {
+  const email = form.email.trim();
+  if (!email) {
+    error.email = lazyBlur ? null : "Cannot be empty!";
+    return !error.email;
+  }
+  if (!emailPattern.test(email)) {
+    error.email = "Must be valid format!";
+    return false;
+  }
+  error.email = null;
+  return true;
+}
+
+watch(() => form.email, (value) => {
+  if (!error.email) return;
+  if (value.trim() && emailPattern.test(value.trim())) error.email = null;
+});
+
+watch(() => form.password, (value) => {
+  if (error.password && value) error.password = null;
+});
 const {
   data: oauthProviderData,
   execute: fetchOAuthProviders,

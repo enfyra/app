@@ -72,7 +72,7 @@ function selectOption(option: EnumOption) {
     });
 
     if (existingIndex >= 0) {
-      if (props.required) return;
+      if (props.required && currentArray.length <= 1) return;
       const newArray = [...currentArray];
       newArray.splice(existingIndex, 1);
       emit('update:modelValue', newArray.length > 0 ? newArray : null);
@@ -98,9 +98,14 @@ function clearValue() {
 
 watch(() => props.options, (options) => {
   if (isInitialized.value) return;
-  if (props.required && !props.modelValue && options.length > 0) {
+  const isEmpty =
+    props.modelValue === undefined ||
+    props.modelValue === null ||
+    props.modelValue === '' ||
+    (Array.isArray(props.modelValue) && props.modelValue.length === 0);
+  if (props.required && isEmpty && options.length > 0 && options[0]) {
     isInitialized.value = true;
-    emit('update:modelValue', options[0]?.value);
+    emit('update:modelValue', props.multiple ? [options[0].value] : options[0].value);
   }
 }, { immediate: true });
 
@@ -131,6 +136,7 @@ const gridClass = computed(() => {
     >
       <UButton
         v-if="nullable && !required"
+        type="button"
         :color="isNull ? 'neutral' : 'neutral'"
         :variant="isNull ? 'solid' : 'outline'"
         :size="size"
@@ -149,6 +155,7 @@ const gridClass = computed(() => {
       <UButton
         v-for="option in options"
         :key="option.value"
+        type="button"
         :color="isSelected(option.value) ? getOptionColor(option) : 'neutral'"
         :variant="isSelected(option.value) ? 'solid' : 'outline'"
         :size="size"
@@ -172,6 +179,7 @@ const gridClass = computed(() => {
     >
       <UButton
         v-if="nullable && !required"
+        type="button"
         :color="isNull ? 'neutral' : 'neutral'"
         :variant="isNull ? 'solid' : 'outline'"
         :size="size"
@@ -190,6 +198,7 @@ const gridClass = computed(() => {
       <UButton
         v-for="option in options"
         :key="option.value"
+        type="button"
         :color="isSelected(option.value) ? getOptionColor(option) : 'neutral'"
         :variant="isSelected(option.value) ? 'solid' : 'outline'"
         :size="size"

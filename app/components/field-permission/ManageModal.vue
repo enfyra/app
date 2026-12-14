@@ -98,6 +98,7 @@ async function quickDeleteFieldPerm(item: Permission) {
   if (!ok) return
   const key = permKey(item)
   workingPermissions.value = (workingPermissions.value || []).filter((p) => permKey(p) !== key)
+  commitWorkingPermissions()
 }
 
 function saveFieldPerm() {
@@ -161,6 +162,7 @@ function saveFieldPerm() {
     list.push(body)
   }
   workingPermissions.value = list
+  commitWorkingPermissions()
   viewMode.value = "list"
 }
 
@@ -273,12 +275,16 @@ watch(open, (isOpen) => {
   }
 }, { immediate: true })
 
-function finishPermissionSession() {
+function commitWorkingPermissions() {
   permissions.value = JSON.parse(JSON.stringify(
     (workingPermissions.value || []).map((permission) =>
       normalizeFieldPermissionPayload(permission, props.targetType),
     ),
   ))
+}
+
+function finishPermissionSession() {
+  commitWorkingPermissions()
   open.value = false
 }
 </script>

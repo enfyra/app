@@ -1,4 +1,31 @@
-const ACRONYMS = new Set(["id", "url", "api", "ui", "css", "html", "sql", "http", "https", "json", "xml", "ip", "uri"]);
+const ACRONYMS = new Set([
+  "id",
+  "url",
+  "api",
+  "ui",
+  "css",
+  "html",
+  "sql",
+  "http",
+  "https",
+  "json",
+  "xml",
+  "ip",
+  "uri",
+  "mcp",
+  "jwt",
+  "uuid",
+  "cors",
+  "cdn",
+  "sso",
+]);
+
+const SPECIAL_CASES: Record<string, string> = {
+  oauth: "OAuth",
+  graphql: "GraphQL",
+  websocket: "WebSocket",
+  websockets: "WebSockets",
+};
 
 export function humanizeIdentifier(raw: string): string {
   if (!raw) return raw;
@@ -13,10 +40,10 @@ export function humanizeIdentifier(raw: string): string {
   if (words.length === 0) return raw;
 
   return words
-    .map((word, index) => {
+    .map((word) => {
       const lower = word.toLowerCase();
+      if (SPECIAL_CASES[lower]) return SPECIAL_CASES[lower];
       if (ACRONYMS.has(lower)) return lower.toUpperCase();
-      if (index === 0) return word.charAt(0).toUpperCase() + word.slice(1);
       return word.charAt(0).toUpperCase() + word.slice(1);
     })
     .join(" ");

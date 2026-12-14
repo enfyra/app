@@ -12,7 +12,6 @@ interface Props {
   description?: string | undefined;
   stats?: StatCard[] | undefined;
   variant?: "default" | "minimal" | "stats-focus" | undefined;
-  gradient?: "purple" | "blue" | "cyan" | "none" | undefined;
   leadingIcon?: string | undefined;
   hideLeadingIcon?: boolean | undefined;
 }
@@ -20,7 +19,6 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   stats: () => [],
   variant: "default",
-  gradient: "none",
   hideLeadingIcon: false,
 });
 

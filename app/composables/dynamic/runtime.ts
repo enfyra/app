@@ -1,6 +1,6 @@
 import { getPackages } from "./packages";
 
-const EXTENSION_VUE_FUNCTIONS = [
+export const EXTENSION_VUE_FUNCTIONS = [
   'ref',
   'reactive',
   'computed',
@@ -21,10 +21,19 @@ const EXTENSION_VUE_FUNCTIONS = [
   'onRenderTracked',
   'onRenderTriggered',
   'onServerPrefetch',
+  'hasInjectionContext',
   'nextTick',
   'resolveComponent',
+  'resolveDirective',
+  'withDirectives',
+  'withModifiers',
   'h',
+  'createVNode',
+  'cloneVNode',
+  'mergeProps',
+  'isVNode',
   'defineComponent',
+  'defineAsyncComponent',
   'defineProps',
   'defineEmits',
   'defineExpose',
@@ -52,6 +61,10 @@ const EXTENSION_VUE_FUNCTIONS = [
   'onScopeDispose',
   'useSlots',
   'useAttrs',
+  'useModel',
+  'useTemplateRef',
+  'useId',
+  'getCurrentInstance',
 ];
 
 export async function setupVueGlobals(): Promise<void> {

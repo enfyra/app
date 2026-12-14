@@ -49,7 +49,7 @@ export interface MenuItem {
   children?: MenuItem[];
   order?: number;
   type?: "Dropdown Menu" | "Menu";
-  parent?: MenuDefinition | MenuItem | null;
+  parent?: string | number | MenuDefinition | MenuItem | null;
   sidebar?: { id?: number; _id?: string } | null;
   description?: string;
   isEnabled?: boolean;

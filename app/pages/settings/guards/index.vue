@@ -271,7 +271,6 @@ const {
     sort: 'path',
     limit: 500,
   },
-  immediate: false,
   errorContext: 'Fetch Routes',
 });
 
@@ -292,7 +291,6 @@ const {
     sort: 'name',
     limit: 500,
   },
-  immediate: false,
   errorContext: 'Fetch Tables',
 });
 
@@ -518,37 +516,41 @@ async function deleteGuard(guard: any) {
 
 <template>
   <div class="space-y-6">
-    <CommonPanel :model-value="activeType" :sections="guardSections" @update:model-value="handleTypeChange">
+    <CommonPanel :model-value="activeType" :sections="guardSections" body-class="!p-0" @update:model-value="handleTypeChange">
       <template v-for="section in guardSections" :key="section.value" #[section.value]>
-    <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
-      <div
-        v-for="card in summaryCards"
-        :key="card.label"
-        class="eapp-bordered-region p-4"
-      >
-        <p class="text-xs font-medium uppercase tracking-wide text-[var(--text-quaternary)]">
-          {{ card.label }}
-        </p>
-        <USkeleton v-if="isPageLoading" class="mt-2 h-8 w-12" />
-        <p v-else class="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
-          {{ card.value }}
-        </p>
-        <USkeleton v-if="isPageLoading" class="mt-1 h-4 w-44 max-w-full" />
-        <p v-else class="mt-1 text-xs text-[var(--text-tertiary)]">
-          {{ card.description }}
-        </p>
-      </div>
-    </section>
+        <div class="space-y-4 p-3 md:p-5">
+          <section class="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div
+              v-for="card in summaryCards"
+              :key="card.label"
+              class="eapp-bordered-region p-4"
+            >
+              <p class="text-xs font-medium uppercase tracking-wide text-[var(--text-quaternary)]">
+                {{ card.label }}
+              </p>
+              <USkeleton v-if="isPageLoading" class="mt-2 h-8 w-12" />
+              <p v-else class="mt-2 text-2xl font-semibold text-[var(--text-primary)]">
+                {{ card.value }}
+              </p>
+              <USkeleton v-if="isPageLoading" class="mt-1 h-4 w-44 max-w-full" />
+              <p v-else class="mt-1 text-xs text-[var(--text-tertiary)]">
+                {{ card.description }}
+              </p>
+            </div>
+          </section>
 
-    <FilterActiveSummary
-      v-if="hasActiveFilters(currentFilter)"
-      :count="activeFilterCount"
-      @clear="clearFilters"
-    />
+          <FilterActiveSummary
+            v-if="hasActiveFilters(currentFilter)"
+            :count="activeFilterCount"
+            @clear="clearFilters"
+          />
+        </div>
 
-    <div class="guard-list-stage min-h-[22rem] min-w-0">
-      <DataTableSettingsTable
-        header-name="Guards"
+        <div class="guard-list-stage min-h-[22rem] min-w-0 border-t border-[var(--border-structural)]">
+          <DataTableSettingsTable
+            :bordered="false"
+            :sync-url-page="activeType === section.value"
+            header-name="Guards"
         v-model:page="page"
         :data="switchingType || showInitialLoading ? [] : guardsData"
         :bulk-action="bulkDelete"

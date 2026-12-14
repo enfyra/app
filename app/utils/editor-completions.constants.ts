@@ -140,7 +140,10 @@ export const VUE_COMPLETIONS = [
     fields: "*",
     limit: 20,
   })),
-  immediate: true,
+})
+
+onMounted(() => {
+  void execute()
 })`,
     boost: 90,
   },
@@ -160,7 +163,7 @@ async function save() {
   },
   { label: 'useAuth', type: 'function', detail: 'Enfyra: { me, login, logout, isLoggedIn }' },
   { label: 'usePermissions', type: 'function', detail: 'Enfyra: { hasPermission, checkPermissionCondition }' },
-  { label: 'useSchema', type: 'function', detail: 'Enfyra: { schemas, ensureSchema, definition, editableFields, generateEmptyForm }' },
+  { label: 'useSchema', type: 'function', detail: 'Enfyra: { schemas, schema, ensureSchema, definition, fieldMap, generateEmptyForm, validate }' },
   { label: 'useGlobalState', type: 'function', detail: 'Enfyra: { settings, storageConfigs, sidebarVisible }' },
   { label: 'useScreen', type: 'function', detail: 'Enfyra: { isMobile, isTablet, isDesktop, width, height }' },
   { label: 'useConfirm', type: 'function', detail: 'Enfyra: { confirm({ title, content }) }' },
@@ -280,23 +283,27 @@ export const VUE_TEMPLATE_COMPLETIONS = [
   { label: 'template-slot', type: 'snippet', detail: 'Named slot template', apply: 'template #default>\n  \n</template>' },
   { label: 'UButton-primary', type: 'snippet', detail: 'Primary button', apply: 'UButton label="Save" color="primary" @click="" />' },
   { label: 'UFormField-input', type: 'snippet', detail: 'Form field with input', apply: 'UFormField label="Name">\n  <UInput v-model="" />\n</UFormField>' },
-  { label: 'CommonEmptyState-basic', type: 'snippet', detail: 'Empty state', apply: 'CommonEmptyState title="No data" description="Nothing to show yet." icon="lucide:inbox" />' },
+  { label: 'EmptyState-basic', type: 'snippet', detail: 'Empty state', apply: 'EmptyState title="No data" description="Nothing to show yet." icon="lucide:inbox" />' },
   { label: 'RichTextEditor-basic', type: 'snippet', detail: 'Configurable Enfyra rich text editor', apply: 'RichTextEditor v-model="content" :editor-config="editorConfig" :height="360" />' },
 ];
 
 export const VUE_COMPONENT_COMPLETIONS = [
-  { label: 'CommonEmptyState', type: 'class', detail: 'Common: empty state display' },
-  { label: 'CommonLoadingState', type: 'class', detail: 'Common: loading indicator' },
-  { label: 'CommonSettingsCard', type: 'class', detail: 'Common: settings card' },
-  { label: 'CommonLazyImage', type: 'class', detail: 'Common: lazy image' },
-  { label: 'CommonUploadModal', type: 'class', detail: 'Common: upload modal' },
+  { label: 'EmptyState', type: 'class', detail: 'Common: empty state display' },
+  { label: 'LoadingState', type: 'class', detail: 'Common: loading indicator' },
+  { label: 'SettingsCard', type: 'class', detail: 'Common: settings card' },
+  { label: 'Image', type: 'class', detail: 'Common: lazy image' },
+  { label: 'UploadModal', type: 'class', detail: 'Common: upload modal' },
+  { label: 'CommonModal', type: 'class', detail: 'Common: modal dialog' },
+  { label: 'CommonDrawer', type: 'class', detail: 'Common: slide-over drawer' },
+  { label: 'CommonResourceListFrame', type: 'class', detail: 'Common: resource list frame' },
+  { label: 'CommonResourceListItem', type: 'class', detail: 'Common: resource list item' },
   { label: 'DataTable', type: 'class', detail: 'Data: sortable table' },
-  { label: 'DataTableLazy', type: 'class', detail: 'Data: lazy-loaded table' },
   { label: 'FormEditor', type: 'class', detail: 'Form: metadata-driven editor' },
   { label: 'RichTextEditor', type: 'class', detail: 'Enfyra: configurable rich text editor' },
   { label: 'FilterDrawer', type: 'class', detail: 'Filter builder drawer' },
   { label: 'PermissionGate', type: 'class', detail: 'Permission: conditional render' },
-  { label: 'DynamicWidgetComponent', type: 'class', detail: 'Extension: embed widget by ID' },
+  { label: 'Widget', type: 'class', detail: 'Extension: embed widget by ID' },
+  { label: 'NuxtLink', type: 'class', detail: 'Nuxt: declarative route link' },
   { label: 'UButton', type: 'class', detail: 'Nuxt UI: button' },
   { label: 'UCard', type: 'class', detail: 'Nuxt UI: card' },
   { label: 'UInput', type: 'class', detail: 'Nuxt UI: input' },
@@ -325,6 +332,7 @@ export const VUE_COMPONENT_COMPLETIONS = [
     type: 'snippet',
     detail: 'DataTable template example',
     apply: `<DataTable
+  header-name="Records"
   :data="data?.data || []"
   :loading="pending"
   :columns="columns"

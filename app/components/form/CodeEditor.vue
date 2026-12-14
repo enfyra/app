@@ -78,7 +78,6 @@ const {
   method: "post",
   errorContext: "Test Code",
   disableErrorPage: true,
-  immediate: false,
 });
 
 const { initCodeMirror, codeMirrorModules } = useCodeMirrorLazy()
@@ -105,6 +104,7 @@ const testRunConfig = computed<TestRunConfig | null>(() => {
 });
 
 const canShowTestRun = computed(() => {
+  if (props.readonly) return false;
   const config = testRunConfig.value;
   if (!config) return false;
   if (props.language !== "javascript" && props.language !== "typescript") return false;
@@ -125,7 +125,7 @@ const testMethods = computed(() => {
   return methods && methods.length > 0 ? methods : ["GET", "POST", "PATCH", "DELETE"];
 });
 
-const testNeedsBody = computed(() => ["POST", "PATCH"].includes(testMethod.value));
+const testNeedsBody = computed(() => ["POST", "PUT", "PATCH"].includes(testMethod.value));
 
 const testRouteParamNames = computed(() => {
   const path = testRunConfig.value?.routePath || "";
@@ -381,12 +381,6 @@ const extensions = computed(() => {
     exts.push(themeCompartment.value.of(themeExtensions.value))
   }
   
-  if (customHighlightStyle?.value) {
-    exts.push(customHighlightStyle.value)
-  } else if (codeMirrorModules.value?.syntaxHighlighting && codeMirrorModules.value?.defaultHighlightStyle) {
-    exts.push(codeMirrorModules.value.syntaxHighlighting(codeMirrorModules.value.defaultHighlightStyle))
-  }
-  
   if (enfyraSyntaxPlugin?.value) {
     exts.push(enfyraSyntaxPlugin.value)
   }
@@ -589,13 +583,13 @@ function handleMouseUp(e?: MouseEvent) {
   <div 
     v-bind="containerAttrs"
     ref="containerRef" 
-    class="group/code-editor relative flex flex-col"
+    class="group/code-editor relative isolate flex flex-col"
     :class="attrs.class"
     :style="{ height: currentHeight, minHeight: `${minHeight}px` }"
   >
     <div
       v-if="canShowTestRun"
-      class="absolute right-2 top-2 z-[60] flex items-center gap-2"
+      class="absolute right-2 top-2 z-10 flex items-center gap-2"
       style="pointer-events: auto;"
     >
       <UTooltip text="Run code">

@@ -1,29 +1,22 @@
 <template>
   <div class="flex flex-wrap items-center justify-end gap-2">
-    
-    <template
-      v-for="action in visibleComponentActions"
-      :key="action.key || action.id"
-    >
+    <template v-for="action in visibleActions" :key="action.key || action.id">
       <PermissionGate v-bind="action.permission === undefined ? {} : { condition: action.permission }">
-        <component :is="action.component" v-bind="action.props" />
-      </PermissionGate>
-    </template>
-
-    <template v-for="action in visibleButtonActions" :key="action.id">
-      <PermissionGate v-bind="action.permission === undefined ? {} : { condition: action.permission }">
+        <component v-if="action.component" :is="action.component" v-bind="action.props" />
         <UButton
-          v-bind="{ ...getHeaderActionButtonProps(action, isMobile || isTablet), ...getHeaderActionLinkProps(action) }"
-          :variant="resolveHeaderActionVariant(action, { fallback: 'solid', hideLabel: isMobile || isTablet, shaped: !isDesktop })"
+          v-else
+          v-bind="{ ...getHeaderActionButtonProps(action, isMobile), ...getHeaderActionLinkProps(action) }"
+          :variant="resolveHeaderActionVariant(action, { fallback: 'solid', hideLabel: isMobile, shaped: !isDesktop })"
           :color="
             (isRef(action.color) ? unref(action.color) : action.color) ||
             'primary'
           "
-          :size="(isMobile || isTablet) ? 'lg' : action.size || 'md'"
+          :size="isMobile ? 'lg' : action.size || 'md'"
           :loading-auto="true"
           :aria-label="action.ariaLabel || (isRef(action.label) ? unref(action.label) : action.label) || action.id"
-          :square="isHeaderActionIconOnly(action, isMobile || isTablet)"
-          :class="getHeaderActionButtonClass(action, isMobile || isTablet)"
+          :title="isMobile ? (action.ariaLabel || (isRef(action.label) ? unref(action.label) : action.label) || action.id) : undefined"
+          :square="isHeaderActionIconOnly(action, isMobile)"
+          :class="getHeaderActionButtonClass(action, isMobile)"
           @click="handleActionClick(action)"
           class="cursor-pointer"
         />
@@ -33,7 +26,7 @@
 </template>
 
 <script setup lang="ts">
-import type { HeaderAction } from "~/types";
+import type { HeaderAction } from "~/types/ui";
 
 const route = useRoute();
 const { headerActions } = useHeaderActionRegistry();
@@ -72,14 +65,6 @@ const visibleActions = computed(() => {
   });
 
   return filtered.filter((action) => action.side === "right" || !action.side);
-});
-
-const visibleComponentActions = computed(() => {
-  return visibleActions.value.filter((action) => action.component);
-});
-
-const visibleButtonActions = computed(() => {
-  return visibleActions.value.filter((action) => !action.component);
 });
 
 const handleActionClick = (action: HeaderAction) => {

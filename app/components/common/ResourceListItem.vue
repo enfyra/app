@@ -167,7 +167,6 @@ const props = withDefaults(defineProps<{
   itemClass?: string;
   loading?: boolean;
   size?: ResourceListSize;
-  onClick?: () => void;
 }>(), {
   avatarClass: "",
   iconColor: "primary",
@@ -262,14 +261,12 @@ const normalizedActions = computed(() => props.actions || props.methods || []);
 
 function handleClick(event: MouseEvent) {
   if (isNavigable.value || !props.clickable || isLoading.value) return;
-  props.onClick?.();
   emit("click", event);
 }
 
 function handleKeyboardClick(event: KeyboardEvent) {
   if (isNavigable.value || !props.clickable || isLoading.value) return;
   event.preventDefault();
-  props.onClick?.();
   emit("click", event);
 }
 

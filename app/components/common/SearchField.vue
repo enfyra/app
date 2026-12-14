@@ -16,6 +16,11 @@ const emit = defineEmits<{ search: [value: string] }>();
 function submit() {
   emit('search', model.value);
 }
+
+function clear() {
+  model.value = '';
+  emit('search', '');
+}
 </script>
 
 <template>
@@ -29,8 +34,21 @@ function submit() {
         :aria-label="label"
         class="min-w-0 flex-1"
         :ui="{ base: 'h-8 !rounded-s-[var(--radius-control)] !rounded-e-none' }"
-      />
-      <UButton type="submit" size="sm" color="neutral" variant="outline" :loading="loading" class="h-8 !rounded-s-none !rounded-e-[var(--radius-control)]">{{ buttonLabel }}</UButton>
+      >
+        <template v-if="model.length > 0" #trailing>
+          <UButton
+            type="button"
+            icon="lucide:x"
+            color="neutral"
+            variant="ghost"
+            size="xs"
+            square
+            aria-label="Clear search"
+            @click="clear"
+          />
+        </template>
+      </UInput>
+      <UButton type="submit" size="sm" color="neutral" variant="outline" :loading="loading" class="h-8 -ms-px !rounded-s-none !rounded-e-[var(--radius-control)]">{{ buttonLabel }}</UButton>
     </UFieldGroup>
   </form>
 </template>

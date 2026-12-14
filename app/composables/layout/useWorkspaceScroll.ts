@@ -26,9 +26,8 @@ export function useWorkspaceScroll(workspace: Ref<HTMLElement | null>) {
   };
 
   onMounted(() => {
-    removeBeforeEach = router.beforeEach((to) => {
+    removeBeforeEach = router.beforeEach(() => {
       savePosition(currentPath, workspace.value?.scrollTop ?? 0);
-      currentPath = to.path;
       return true;
     });
 
@@ -43,6 +42,7 @@ export function useWorkspaceScroll(workspace: Ref<HTMLElement | null>) {
   watch(
     () => route.path,
     (newPath) => {
+      currentPath = newPath;
       nextTick(() => {
         let top = 0;
         if (isPopNavigation) {

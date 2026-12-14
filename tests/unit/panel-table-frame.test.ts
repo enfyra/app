@@ -39,19 +39,18 @@ describe('panel table surface', () => {
     expect(selectors().some(selector => selector.includes('.eapp-data-table'))).toBe(false)
   })
 
-  it('always renders the same table frame', () => {
-    expect(dataTable).toContain('class="eapp-data-table min-w-0 w-full overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-structural)] bg-default"')
-    expect(dataTable).not.toMatch(/class="[^"]*\bflush\b/)
-    expect(uiTypes).not.toContain('flush?: boolean')
-    expect(settingsTableTypes).not.toContain('flush?: boolean')
-    expect(settingsTable).not.toMatch(/class="[^"]*\bflush\b/)
+  it('supports flush tables inside panels while defaulting standalone tables to a bordered frame', () => {
+    expect(uiTypes).toContain('bordered?: boolean')
+    expect(settingsTableTypes).toContain('bordered?: boolean')
+    expect(dataTable).toContain("props.bordered === false ? 'border-0 rounded-none'")
+    expect(dataTable).toContain("rounded-[var(--radius-card)] border border-[var(--border-structural)]")
   })
 
   it('renders list tables standalone instead of nesting them in a panel', () => {
     for (const page of listPages) {
       const source = read(page)
       expect(source, page).not.toContain('CommonPanel')
-      expect(source, page).not.toContain('flush')
+      expect(source, page).not.toContain(':bordered="false"')
       expect(source, page).toMatch(/header-name="/)
       expect(source, page).toContain(':reload=')
       expect(source, page).toContain(':reload-loading=')

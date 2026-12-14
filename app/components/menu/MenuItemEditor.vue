@@ -70,7 +70,6 @@ const {
     };
   },
   errorContext: "Fetch Menu",
-  immediate: false,
 });
 
 const {
