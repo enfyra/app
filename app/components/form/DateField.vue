@@ -2,6 +2,7 @@
   <div class="inline-flex max-w-full">
     
     <UButton
+      type="button"
       @click="openModal"
       variant="outline"
       :label="displayValue"

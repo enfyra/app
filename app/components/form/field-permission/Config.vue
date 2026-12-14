@@ -17,7 +17,7 @@ const emit = defineEmits<{
   "update:modelValue": [value: any];
 }>();
 
-const { getId } = useDatabase();
+const { getId, getIdFieldName } = useDatabase();
 
 const mode = ref<Mode>("role");
 const hasManualMode = ref(false);
@@ -85,9 +85,8 @@ const {
   pending: rolesLoading,
   cancel: cancelRoleSearch,
 } = useApi<FormApiListResponse<FormRoleRecord>>(() => "/enfyra_role", {
-  immediate: false,
   query: computed(() => ({
-    fields: "id,name",
+    fields: `${getIdFieldName()},name`,
     limit: 10,
     ...(searchTerm.value.trim().length
       ? { filter: { name: { _contains: searchTerm.value.trim() } } }
@@ -101,9 +100,8 @@ const {
   pending: usersLoading,
   cancel: cancelUserSearch,
 } = useApi<FormApiListResponse<FormUserRecord>>(() => "/enfyra_user", {
-  immediate: false,
   query: computed(() => ({
-    fields: "id,name,email",
+    fields: `${getIdFieldName()},name,email`,
     limit: 10,
     ...(searchTerm.value.trim().length
       ? { filter: { email: { _contains: searchTerm.value.trim() } } }

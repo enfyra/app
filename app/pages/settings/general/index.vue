@@ -22,6 +22,7 @@ const { validateForm } = useFormValidation("enfyra_setting");
 
 const hasFormChanges = ref(false);
 const formEditorRef = ref();
+const corsOriginListRef = ref<{ refresh?: () => Promise<unknown>; loading?: boolean } | null>(null);
 const { useFormChanges } = useSchema();
 const formChanges = useFormChanges();
 
@@ -79,35 +80,46 @@ const generalFormSections = [
   },
 ];
 
-const fieldMap = {
-  defaultPage: {
-    label: 'Default page',
-    component: markRaw(SettingsDefaultPageSelect),
-    componentProps: { get disabled() { return !canUpdateSetting.value; } },
-    fieldProps: { class: 'md:col-span-2 w-full min-w-0' },
-  },
-  isInit: {
-    fieldProps: { class: "md:col-span-1 w-full min-w-0" },
-  },
-  projectName: {
-    fieldProps: { class: "md:col-span-1 w-full min-w-0" },
-  },
-  projectDescription: {
-    fieldProps: { class: "md:col-span-1 w-full min-w-0" },
-  },
-  projectFavicon: {
-    fieldProps: { class: "md:col-span-1 w-full min-w-0" },
-  },
-  maxQueryDepth: {
-    fieldProps: { class: "md:col-span-1" },
-  },
-  maxUploadFileSize: {
-    fieldProps: { class: "md:col-span-1" },
-  },
-  maxRequestBodySize: {
-    fieldProps: { class: "md:col-span-1" },
-  },
-};
+const fieldMap = computed(() => {
+  const disabled = !canUpdateSetting.value;
+  return {
+    defaultPage: {
+      label: 'Default page',
+      disabled,
+      component: markRaw(SettingsDefaultPageSelect),
+      componentProps: { disabled },
+      fieldProps: { class: 'md:col-span-2 w-full min-w-0' },
+    },
+    isInit: {
+      disabled,
+      fieldProps: { class: "md:col-span-1 w-full min-w-0" },
+    },
+    projectName: {
+      disabled,
+      fieldProps: { class: "md:col-span-1 w-full min-w-0" },
+    },
+    projectDescription: {
+      disabled,
+      fieldProps: { class: "md:col-span-1 w-full min-w-0" },
+    },
+    projectFavicon: {
+      disabled,
+      fieldProps: { class: "md:col-span-1 w-full min-w-0" },
+    },
+    maxQueryDepth: {
+      disabled,
+      fieldProps: { class: "md:col-span-1" },
+    },
+    maxUploadFileSize: {
+      disabled,
+      fieldProps: { class: "md:col-span-1" },
+    },
+    maxRequestBodySize: {
+      disabled,
+      fieldProps: { class: "md:col-span-1" },
+    },
+  };
+});
 
 async function initializeForm() {
   await loadSetting();
@@ -177,6 +189,11 @@ const reloadSettingAction = useReloadAction({
   hasUnsavedChanges: () => hasFormChanges.value,
 });
 
+const reloadCorsAction = useReloadAction({
+  reload: async () => { await corsOriginListRef.value?.refresh?.(); },
+  loading: computed(() => Boolean(corsOriginListRef.value?.loading)),
+});
+
 const settingsSections = computed(() => [
   {
     label: 'General',
@@ -192,7 +209,7 @@ const settingsSections = computed(() => [
     icon: 'lucide:globe',
     title: 'CORS Origins',
     description: 'Configure allowed cross-origin request domains',
-    actions: [reloadSettingAction],
+    actions: [reloadCorsAction],
   },
 ]);
 
@@ -236,7 +253,7 @@ onMounted(() => {
       <template #cors>
         <CommonFormCard class="general-settings-section-inner">
           <p class="mb-4 text-sm text-muted">Changes take effect immediately.</p>
-          <CommonCorsOriginList />
+          <CommonCorsOriginList ref="corsOriginListRef" />
         </CommonFormCard>
       </template>
     </CommonPanel>

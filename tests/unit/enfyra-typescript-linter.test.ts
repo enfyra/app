@@ -351,7 +351,7 @@ const selected: Ref<string | null> = ref(null)
 const splitLines = (raw: string) => raw.split(',').flatMap((part) => part.split(String.fromCharCode(10))).map((item) => item.trim()).filter(Boolean)
 
 watchEffect(() => {
-  if (mounted.value) {
+  if (mounted.isMounted.value) {
     window.localStorage.setItem('theme', colorMode.value)
   }
 })

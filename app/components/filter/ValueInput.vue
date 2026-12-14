@@ -52,7 +52,7 @@
     class="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1"
   >
     <UInput
-      :model-value="modelValue?.[0] || ''"
+      :model-value="modelValue?.[0] ?? ''"
       @update:model-value="handleRangeUpdate(0, $event)"
       type="number"
       class="w-full min-w-0"
@@ -60,7 +60,7 @@
     />
     <span class="text-xs text-[var(--text-tertiary)]">and</span>
     <UInput
-      :model-value="modelValue?.[1] || ''"
+      :model-value="modelValue?.[1] ?? ''"
       @update:model-value="handleRangeUpdate(1, $event)"
       type="number"
       class="w-full min-w-0"

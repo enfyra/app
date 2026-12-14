@@ -15,7 +15,10 @@ type GuardAlert = {
 
 type RuntimeMetricsViewModel = ReturnType<typeof useRuntimeMetrics>;
 
-defineProps<{ runtime: RuntimeMetricsViewModel }>();
+const props = withDefaults(defineProps<{ runtime: RuntimeMetricsViewModel; active?: boolean }>(), {
+  active: true,
+});
+const hasLoaded = ref(false);
 
 const { data, pending, execute } = useApi<{ data: GuardAlert[] }>(
   () => '/enfyra_guard_alert',
@@ -46,15 +49,15 @@ const grouped = computed(() => {
 });
 
 const scopeColor: Record<string, string> = {
-  ip: 'text-amber-600 dark:text-amber-400',
-  user: 'text-blue-600 dark:text-blue-400',
-  route: 'text-purple-600 dark:text-purple-400',
+  ip: 'text-[var(--state-warning-soft-text)]',
+  user: 'text-[var(--state-info-soft-text)]',
+  route: 'text-[var(--state-primary-soft-text)]',
 };
 
 const errorCodeBadge: Record<string, string> = {
-  RATE_LIMIT_EXCEEDED: 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300',
-  IP_NOT_ALLOWED: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
-  IP_BLOCKED: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300',
+  RATE_LIMIT_EXCEEDED: 'bg-[var(--badge-warning-soft-bg)] text-[var(--badge-warning-soft-text)] ring-1 ring-inset ring-[var(--badge-warning-soft-border)]',
+  IP_NOT_ALLOWED: 'bg-[var(--badge-danger-soft-bg)] text-[var(--badge-danger-soft-text)] ring-1 ring-inset ring-[var(--badge-danger-soft-border)]',
+  IP_BLOCKED: 'bg-[var(--badge-danger-soft-bg)] text-[var(--badge-danger-soft-text)] ring-1 ring-inset ring-[var(--badge-danger-soft-border)]',
 };
 
 function timeAgo(iso: string): string {
@@ -73,13 +76,20 @@ const columns: ColumnDef<GuardAlert>[] = [
   { id: 'subject', header: 'Subject', cell: ({ row }) => h('span', { class: 'font-mono text-xs' }, row.original.scopeKey) },
   { id: 'route', header: 'Route', cell: ({ row }) => h('span', { class: 'text-xs' }, row.original.routePath) },
   { id: 'method', header: 'Method', cell: ({ row }) => h('span', { class: 'rounded bg-[var(--surface-nested)] px-1.5 py-0.5 text-xs font-medium' }, row.original.method) },
-  { id: 'error', header: 'Error', cell: ({ row }) => h('span', { class: ['rounded-full px-2 py-0.5 text-xs font-medium', errorCodeBadge[row.original.errorCode] ?? 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'] }, row.original.errorCode) },
+  { id: 'error', header: 'Error', cell: ({ row }) => h('span', { class: ['rounded-full px-2 py-0.5 text-xs font-medium', errorCodeBadge[row.original.errorCode] ?? 'bg-[var(--badge-neutral-soft-bg)] text-[var(--badge-neutral-soft-text)] ring-1 ring-inset ring-[var(--badge-neutral-soft-border)]'] }, row.original.errorCode) },
   { id: 'guard', header: 'Guard', cell: ({ row }) => h('span', { class: 'text-xs text-[var(--text-secondary)]' }, row.original.guardName) },
 ];
 
-onMounted(() => {
-  execute();
-});
+watch(
+  () => props.active,
+  (isActive) => {
+    if (isActive && !hasLoaded.value) {
+      hasLoaded.value = true;
+      void execute();
+    }
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -100,7 +110,7 @@ onMounted(() => {
             <span class="text-sm font-mono" :class="scopeColor[entry.scope]">{{ entry.scopeKey }}</span>
             <span class="text-xs text-[var(--text-tertiary)]">{{ entry.latest.guardName }}</span>
           </div>
-          <span class="rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-300">
+          <span class="rounded-full bg-[var(--badge-danger-soft-bg)] px-2 py-0.5 text-xs font-medium text-[var(--badge-danger-soft-text)] ring-1 ring-inset ring-[var(--badge-danger-soft-border)]">
             {{ entry.count }} hits
           </span>
         </div>

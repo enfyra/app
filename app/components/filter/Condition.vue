@@ -31,7 +31,7 @@ function updateOperator(operator: string) {
   props.condition.operator = operator;
 
   if (operator === '_is_null') {
-    props.condition.value = null;
+    props.condition.value = true;
   } else if (operator === '_in' || operator === '_not_in') {
     if (!Array.isArray(props.condition.value)) props.condition.value = [];
   } else if (props.condition.type === 'date' || props.condition.type === 'datetime') {

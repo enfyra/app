@@ -78,7 +78,7 @@
                   :animation="200"
                   handle=".drag-handle-rule"
                   ghost-class="guard-ghost"
-                  item-key="id"
+                  :item-key="getIdFieldName()"
                   :group="{ name: 'root-rules', pull: false, put: false }"
                   @end="handleRootRuleReorder"
                   :disabled="isReordering"
@@ -86,7 +86,7 @@
                 >
                   <template #item="{ element: rule }">
                     <div
-                      class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors transition-border-color cursor-pointer"
+                      class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors cursor-pointer"
                       @click="handleEditRule(rule)"
                       tabindex="0"
                       role="button"
@@ -127,7 +127,7 @@
                   :animation="200"
                   handle=".drag-handle-guard"
                   ghost-class="guard-ghost"
-                  item-key="id"
+                  :item-key="getIdFieldName()"
                   :group="{ name: 'root-children', pull: false, put: false }"
                   @end="handleRootChildReorder"
                   :disabled="isReordering"
@@ -418,7 +418,7 @@ const {
   execute: fetchRules,
 } = useApi<FeatureCollection<FeatureEditableRecord>>(() => '/enfyra_guard_rule', {
   query: computed(() => ({
-    fields: '*,guard,users.id',
+    fields: `*,guard,users.${getIdFieldName()}`,
     sort: ['priority'],
     limit: 0,
   })),
@@ -442,7 +442,7 @@ function belongsToRoot(
   allGuards: any[],
 ): boolean {
   const parentId = guard.parent
-    ? String(getId(guard.parent) || getId(guard.parent?.id))
+    ? String(getId(guard.parent))
     : null;
   if (!parentId) return false;
   if (parentId === String(rootId)) return true;
@@ -460,14 +460,14 @@ const allRulesData = computed(() => {
     ...allDescendants.value.map((g: any) => String(getId(g))),
   ]);
   return rules.filter((r: any) => {
-    const gid = String(getId(r.guard) || getId(r.guard?.id));
+    const gid = String(getId(r.guard));
     return validIds.has(gid);
   });
 });
 
 const rootRules = computed(() => {
   return allRulesData.value.filter((r: any) => {
-    const gid = String(getId(r.guard) || getId(r.guard?.id));
+    const gid = String(getId(r.guard));
     return gid === String(guardId.value);
   });
 });
@@ -475,7 +475,7 @@ const rootRules = computed(() => {
 const rootChildren = computed(() => {
   return allDescendants.value.filter((g: any) => {
     const parentId = g.parent
-      ? String(getId(g.parent) || getId(g.parent?.id))
+      ? String(getId(g.parent))
       : null;
     return parentId === String(guardId.value);
   });
@@ -532,13 +532,13 @@ async function handleReorderChildren(payload: { items: { id: any; priority: numb
 
 function getChildRules(child: any) {
   return allRulesData.value.filter(
-    (r: any) => String(getId(r.guard) || getId(r.guard?.id)) === String(getId(child)),
+    (r: any) => String(getId(r.guard)) === String(getId(child)),
   );
 }
 
 function getChildChildren(child: any) {
   return allDescendants.value.filter((g: any) => {
-    const parentId = g.parent ? String(getId(g.parent) || getId(g.parent?.id)) : null;
+    const parentId = g.parent ? String(getId(g.parent)) : null;
     return parentId === String(getId(child));
   });
 }

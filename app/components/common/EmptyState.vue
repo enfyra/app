@@ -73,7 +73,9 @@ function handleActionClick() {
     <div
       :class="[
         'mb-4 flex items-center justify-center rounded-[var(--radius-control)]',
-        'accent-tile accent-tile-neutral',
+        props.variant === 'solid'
+          ? 'bg-[var(--action-primary-text)]/15 text-[var(--action-primary-text)]'
+          : 'accent-tile accent-tile-neutral',
         sizeClass.icon,
       ]"
     >
@@ -85,7 +87,8 @@ function handleActionClick() {
 
     <h3
       :class="[
-        'max-w-xl text-pretty font-semibold text-[var(--text-primary)]',
+        'max-w-xl text-pretty font-semibold',
+        props.variant === 'solid' ? 'text-[var(--action-primary-text)]' : 'text-[var(--text-primary)]',
         sizeClass.title,
       ]"
     >
@@ -95,7 +98,8 @@ function handleActionClick() {
     <p
       v-if="props.description"
       :class="[
-        'mt-2 max-w-xl text-balance text-[var(--text-tertiary)]',
+        'mt-2 max-w-xl text-balance',
+        props.variant === 'solid' ? 'text-[var(--action-primary-text)]/80' : 'text-[var(--text-tertiary)]',
         sizeClass.description,
       ]"
     >

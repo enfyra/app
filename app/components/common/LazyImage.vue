@@ -1,7 +1,7 @@
 <template>
   <div
     ref="containerRef"
-    :class="['relative', shapeClasses, containerClass, props.class]"
+    :class="['relative', shapeClasses, containerClass]"
     :style="[aspectRatioStyle, containerStyle]"
   >
     <div
@@ -44,7 +44,7 @@
         v-if="allowRetry"
         size="xs"
         variant="ghost"
-        @click="retryLoad"
+        @click="handleManualRetry"
         class="mt-2"
       >
         Retry
@@ -117,18 +117,28 @@ const imageSrc = computed(() => {
   let src = props.src;
 
   if (props.autoFormat && src.includes("/assets/")) {
-    
-    if (!src.startsWith("/assets/")) {
-      src = src.replace(/^\/?(assets\/)/, "/assets/");
+    const isExternalProtocol = /^(https?:)?\/\//i.test(src);
+    if (!isExternalProtocol) {
+      if (!src.startsWith("/assets/")) {
+        src = src.replace(/^\/?(assets\/)/, "/assets/");
+      }
+      const url = new URL(src, window.location.origin);
+      if (!url.searchParams.has("format")) {
+        url.searchParams.set("format", "webp");
+      }
+      src = url.pathname + url.search;
+    } else {
+      try {
+        const url = new URL(src, window.location.origin);
+        if (url.origin === window.location.origin) {
+          if (!url.searchParams.has("format")) {
+            url.searchParams.set("format", "webp");
+          }
+          src = url.pathname + url.search;
+        }
+      } catch {
+      }
     }
-
-    const url = new URL(src, window.location.origin);
-
-    if (!url.searchParams.has("format")) {
-      url.searchParams.set("format", "webp");
-    }
-
-    src = url.pathname + url.search;
   }
 
   return src;
@@ -213,6 +223,11 @@ function handleError() {
       );
     }
   }
+}
+
+function handleManualRetry() {
+  retryCount.value = 0;
+  retryLoad();
 }
 
 function retryLoad() {

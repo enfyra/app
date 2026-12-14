@@ -10,9 +10,13 @@ describe('humanizeIdentifier', () => {
     expect(humanizeIdentifier('siteUrl')).toBe('Site URL')
   })
 
-  it('uppercases known acronyms', () => {
+  it('uppercases known acronyms and special-cased protocol names', () => {
     expect(humanizeIdentifier('api_url')).toBe('API URL')
     expect(humanizeIdentifier('httpMethod')).toBe('HTTP Method')
+    expect(humanizeIdentifier('oauth')).toBe('OAuth')
+    expect(humanizeIdentifier('mcp')).toBe('MCP')
+    expect(humanizeIdentifier('graphql')).toBe('GraphQL')
+    expect(humanizeIdentifier('websockets')).toBe('WebSockets')
   })
 
   it('handles dot-separated segments', () => {

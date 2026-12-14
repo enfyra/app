@@ -156,7 +156,7 @@ describe('DataTable layout', () => {
     })
     try {
       expect(wrapper.get('.eapp-table-title').text()).toBe('Files')
-      expect(wrapper.get('[aria-live="polite"]').text()).toBe('1 records')
+      expect(wrapper.get('[aria-live="polite"]').text()).toBe('1 record')
       expect(wrapper.find('[aria-label="Choose visible columns"]').exists()).toBe(false)
     } finally { wrapper.unmount() }
   })
@@ -246,8 +246,8 @@ describe('DataTable layout', () => {
     const { readFileSync } = await import('node:fs')
     const { resolve } = await import('node:path')
     const source = readFileSync(resolve(process.cwd(), 'app/components/data-table/DataTable.vue'), 'utf8')
-    expect(source).toContain("const hasActionTier = () => !!slots.toolbar || !!slots['toolbar-actions'] || (props.showColumnVisibility && visibilityItems.value.length > 0) || !!props.reload")
-    expect(source).toContain('props.showColumnVisibility && visibilityItems.length')
+    expect(source).toContain("const hasActionTier = () => !!slots.toolbar || !!slots['toolbar-actions'] || (props.showColumnVisibility && hasHideableColumns.value) || !!props.reload")
+    expect(source).toContain('props.showColumnVisibility && hasHideableColumns')
   })
 
   it('shows Columns on the lazy Data table used by /data', async () => {

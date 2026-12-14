@@ -166,9 +166,9 @@ registerHeaderActions([
     variant: "solid",
     color: "primary",
     size: "md",
-    loading: computed(() => createLoading.value || tableCatalogLoading.value),
+    loading: computed(() => createLoading.value),
     submit: save,
-    disabled: computed(() => tableCatalogLoading.value),
+    disabled: computed(() => createLoading.value || tableCatalogLoading.value),
     permission: {
       and: [
         {

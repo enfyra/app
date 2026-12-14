@@ -122,7 +122,6 @@ const {
 } = useApi(() => `/admin/test/run`, {
   method: 'post',
   errorContext: 'Test WebSocket Connection Handler',
-  immediate: false,
 });
 
 watch(() => props.modelValue, (open) => {

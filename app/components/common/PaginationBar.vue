@@ -123,7 +123,7 @@ const miniUi = computed(() => ({
       <div
         v-show="showMini"
         :style="miniStyle"
-        class="eapp-pagination eapp-pagination-mini fixed inset-x-3 z-10 mx-auto flex max-w-[calc(100%-1.5rem)] items-center justify-between gap-1.5 rounded-[var(--radius-panel)] px-2 py-1 md:gap-2 md:px-2.5"
+        class="eapp-pagination eapp-pagination-mini fixed inset-x-3 z-10 mx-auto flex max-w-[calc(100%-1.5rem)] items-center justify-between gap-2.5 rounded-[var(--radius-panel)] px-2.5 py-1 md:px-3"
       >
         <div class="min-w-0 flex-1 overflow-x-auto">
           <UPagination

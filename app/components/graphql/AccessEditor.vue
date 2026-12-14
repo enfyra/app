@@ -74,7 +74,6 @@ const {
   pending: configLoading,
   execute: fetchConfig,
 } = useApi<FormApiListResponse<FormGraphqlConfigRecord>>(() => '/enfyra_graphql', {
-  immediate: false,
   query: computed(() => ({
     fields: [
       'id',
@@ -104,42 +103,39 @@ const {
   pending: operationsLoading,
   execute: fetchOperations,
 } = useApi<FormApiListResponse<FormGraphqlOperationRecord>>(() => '/enfyra_graphql_operation', {
-  immediate: false,
   query: { fields: 'id,name,label,description,order', sort: 'order', limit: 10 },
   errorContext: 'Fetch GraphQL operations',
 })
 
 const { data: rolesData, execute: fetchRoles } = useApi<FormApiListResponse<FormRoleRecord>>(() => '/enfyra_role', {
-  immediate: false,
   query: { fields: 'id,name', sort: 'name', limit: 1000 },
   errorContext: 'Fetch roles',
 })
 
 const { data: usersData, execute: fetchUsers } = useApi<FormApiListResponse<FormUserRecord>>(() => '/enfyra_user', {
-  immediate: false,
   query: { fields: 'id,name,email', sort: 'email', limit: 1000 },
   errorContext: 'Fetch users',
 })
 
 const { error: updateConfigError, execute: updateConfig } = useApi(
   () => '/enfyra_graphql',
-  { method: 'patch', immediate: false, errorContext: 'Update GraphQL access' },
+  { method: 'patch', errorContext: 'Update GraphQL access' },
 )
 const { error: createConfigError, execute: createConfig } = useApi(
   () => '/enfyra_graphql',
-  { method: 'post', immediate: false, errorContext: 'Create GraphQL access' },
+  { method: 'post', errorContext: 'Create GraphQL access' },
 )
 const { error: createPermissionError, execute: createPermission } = useApi(
   () => '/enfyra_graphql_permission',
-  { method: 'post', immediate: false, errorContext: 'Create GraphQL permission' },
+  { method: 'post', errorContext: 'Create GraphQL permission' },
 )
 const { error: updatePermissionError, execute: updatePermission } = useApi(
   () => '/enfyra_graphql_permission',
-  { method: 'patch', immediate: false, errorContext: 'Update GraphQL permission' },
+  { method: 'patch', errorContext: 'Update GraphQL permission' },
 )
 const { error: deletePermissionError, execute: deletePermission } = useApi(
   () => '/enfyra_graphql_permission',
-  { method: 'delete', immediate: false, errorContext: 'Delete GraphQL permission' },
+  { method: 'delete', errorContext: 'Delete GraphQL permission' },
 )
 
 const config = computed(() => configData.value?.data?.[0] ?? null)

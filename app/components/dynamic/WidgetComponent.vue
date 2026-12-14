@@ -36,7 +36,6 @@
     <component
       v-else-if="widgetComponent"
       :is="widgetComponent"
-      :components="widgetComponent.components"
       v-bind="$attrs"
     />
 

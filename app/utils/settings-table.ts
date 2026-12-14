@@ -2,12 +2,12 @@ import { h } from 'vue'
 import { UBadge } from '#components'
 import type { SettingsTableValueColumn } from '~/types/settings-table'
 
-export function settingsTextColumn<TRow = Record<string, unknown>>(key: string, header: string): SettingsTableValueColumn<TRow> {
+export function settingsTextColumn<TRow = Record<string, unknown>>(key: string, header: string, maxWidthClass = 'max-w-[20rem]'): SettingsTableValueColumn<TRow> {
   return { accessorKey: key, header, enableSorting: false,
     cell: ({ getValue }) => {
       const value = getValue()
       const text = value == null || value === '' ? '_' : String(value)
-      return h('span', { class: 'inline-block max-w-[28rem] align-middle truncate', title: text === '_' ? undefined : text }, text)
+      return h('span', { class: `inline-block ${maxWidthClass} align-middle truncate`, title: text === '_' ? undefined : text }, text)
     },
   }
 }

@@ -42,7 +42,7 @@ describe('sortMenuItems', () => {
     expect(page).not.toContain('registerPageHeader')
     expect(page).toContain('<CommonPanel')
     expect(page).toContain("title: 'Menu Manager'")
-    expect(page).toContain("title: 'Extension Manager'")
+    expect(page).not.toContain("title: 'Extension Manager'")
     expect(page).toContain('header-name="Extension Manager"')
     expect(page).toContain(':loading="pageMenusLoading && menus.length === 0"')
   })

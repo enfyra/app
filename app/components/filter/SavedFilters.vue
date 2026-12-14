@@ -44,8 +44,7 @@ const filteredSavedFilters = computed(() => {
 });
 
 const popularFilters = computed(() => {
-  
-  return savedFilters.value.sort((a, b) => b.useCount - a.useCount).slice(0, 3);
+  return [...savedFilters.value].sort((a, b) => b.useCount - a.useCount).slice(0, 3);
 });
 
 const applySavedFilter = (filter: FilterHistoryItem) => {
@@ -179,7 +178,7 @@ watch(
         <div
           v-for="filter in popularFilters"
           :key="`popular-${filter.id}`"
-          class="flex items-center justify-between p-3 rounded-lg border border-warning-400/20 bg-warning-400/5 lg:hover:border-warning-400/30 cursor-pointer transition-colors transition-border-color duration-[var(--duration-fast)] group"
+          class="flex items-center justify-between p-3 rounded-lg border border-warning-400/20 bg-warning-400/5 lg:hover:border-warning-400/30 cursor-pointer transition-colors duration-[var(--duration-fast)] group"
           @click="applySavedFilter(filter)"
           tabindex="0"
           role="button"
@@ -209,7 +208,7 @@ watch(
         <div
           v-for="filter in filteredSavedFilters"
           :key="filter.id"
-          class="flex items-center justify-between p-3 rounded-lg surface-card-hover cursor-pointer transition-colors transition-border-color duration-[var(--duration-fast)] group"
+          class="flex items-center justify-between p-3 rounded-lg surface-card-hover cursor-pointer transition-colors duration-[var(--duration-fast)] group"
           @click="applySavedFilter(filter)"
           tabindex="0"
           role="button"
@@ -265,8 +264,7 @@ watch(
         No saved filters yet
       </div>
       <div class="text-xs text-[var(--text-tertiary)] text-center">
-        Apply filters and click "Save" to bookmark your favorite filter
-        combinations
+        Apply filters to automatically record your filter history here
       </div>
     </div>
 

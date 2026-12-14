@@ -247,56 +247,72 @@ export function getComposablesForPreview(previewState?: PreviewState) {
   const accountPanelItemsRef = ref<any[]>([]);
   const pageHeaderRef = previewState.pageHeader || ref<any>(null);
 
-  const mockUseHeaderActionRegistry = (actions?: any) => {
-    if (actions) {
-      const actionsArray = Array.isArray(actions) ? actions : [actions];
-      actionsArray.forEach((action: any) => {
-        headerActionsRef.value.push(action);
-      });
+  const upsertItems = (targetRef: Ref<any[]>, input: any) => {
+    if (!input) return;
+    const items = Array.isArray(input) ? input : [input];
+    const next = [...targetRef.value];
+    for (const item of items) {
+      if (!item) continue;
+      if (item.id) {
+        const existingIndex = next.findIndex((existing) => existing?.id === item.id);
+        if (existingIndex !== -1) {
+          next[existingIndex] = item;
+          continue;
+        }
+      }
+      next.push(item);
     }
+    targetRef.value = next;
+  };
+
+  const removeItemById = (targetRef: Ref<any[]>, id: string) => {
+    targetRef.value = targetRef.value.filter((item) => item?.id !== id);
+  };
+
+  const mockUseHeaderActionRegistry = (actions?: any) => {
+    upsertItems(headerActionsRef, actions);
     return {
       headerActions: headerActionsRef,
       register: (actionsToRegister: any) => {
-        const actionsArray = Array.isArray(actionsToRegister) ? actionsToRegister : [actionsToRegister];
-        actionsArray.forEach((action: any) => {
-          headerActionsRef.value.push(action);
-        });
+        upsertItems(headerActionsRef, actionsToRegister);
+      },
+      unregister: (id: string) => {
+        removeItemById(headerActionsRef, id);
+      },
+      clear: () => {
+        headerActionsRef.value = [];
       },
     };
   };
 
   const mockUseSubHeaderActionRegistry = (actions?: any) => {
-    if (actions) {
-      const actionsArray = Array.isArray(actions) ? actions : [actions];
-      actionsArray.forEach((action: any) => {
-        subHeaderActionsRef.value.push(action);
-      });
-    }
+    upsertItems(subHeaderActionsRef, actions);
     return {
       subHeaderActions: subHeaderActionsRef,
       register: (actionsToRegister: any) => {
-        const actionsArray = Array.isArray(actionsToRegister) ? actionsToRegister : [actionsToRegister];
-        actionsArray.forEach((action: any) => {
-          subHeaderActionsRef.value.push(action);
-        });
+        upsertItems(subHeaderActionsRef, actionsToRegister);
+      },
+      unregister: (id: string) => {
+        removeItemById(subHeaderActionsRef, id);
+      },
+      clear: () => {
+        subHeaderActionsRef.value = [];
       },
     };
   };
 
   const mockUseAccountPanelRegistry = (items?: any) => {
-    if (items) {
-      const itemsArray = Array.isArray(items) ? items : [items];
-      itemsArray.forEach((item: any) => {
-        accountPanelItemsRef.value.push(item);
-      });
-    }
+    upsertItems(accountPanelItemsRef, items);
     return {
       accountPanelItems: accountPanelItemsRef,
       register: (itemsToRegister: any) => {
-        const itemsArray = Array.isArray(itemsToRegister) ? itemsToRegister : [itemsToRegister];
-        itemsArray.forEach((item: any) => {
-          accountPanelItemsRef.value.push(item);
-        });
+        upsertItems(accountPanelItemsRef, itemsToRegister);
+      },
+      unregister: (id: string) => {
+        removeItemById(accountPanelItemsRef, id);
+      },
+      clear: () => {
+        accountPanelItemsRef.value = [];
       },
     };
   };
@@ -304,8 +320,12 @@ export function getComposablesForPreview(previewState?: PreviewState) {
   const mockUsePageHeaderRegistry = () => {
     return {
       pageHeader: pageHeaderRef,
+      hasPageHeader: computed(() => Boolean(pageHeaderRef.value)),
       registerPageHeader: (config: any) => {
         pageHeaderRef.value = config;
+      },
+      clearPageHeader: () => {
+        pageHeaderRef.value = null;
       },
     };
   };

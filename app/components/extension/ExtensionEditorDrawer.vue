@@ -62,7 +62,6 @@ const {
     };
   }),
   errorContext: "Fetch Extension",
-  immediate: false,
 });
 
 const {

@@ -11,7 +11,6 @@ const { data, pending, execute } = useApi<{ data: { id?: string | number; _id?: 
     fields: 'id,available,method.name', limit: 0,
     filter: { route: { _eq: props.routeId }, available: { _eq: true } },
   })),
-  immediate: false,
   errorContext: 'Fetch Route Operations',
 });
 watch(() => props.routeId, () => { void execute(); }, { immediate: true });

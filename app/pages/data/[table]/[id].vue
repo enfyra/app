@@ -24,7 +24,7 @@ const isSingleRecord = computed(() => schema.value?.isSingleRecord === true);
 const { confirm } = useConfirm();
 
 const hasFormChanges = ref(false);
-const formEditorRegistry = useFormEditorRegistry();
+const formEditorRegistry = useFormEditorRegistry(tableName);
 const formChanges = useFormChanges();
 
 const { getRouteForTableName, ensureRoutesLoaded } = useRoutes();
@@ -253,16 +253,18 @@ registerHeaderActions([
         <template #record-header><CommonFormHeader :title="recordTitle" /></template>
         <template #record>
       <CommonFormCard>
-        <FormEditorLazy
-          :table-name="(route.params.table as string)"
-          mode="update"
-          v-model="currentRecord"
-          v-model:errors="updateErrors"
-          :field-map="fieldMap"
-          @has-changed="(hasChanged) => hasFormChanges = hasChanged"
-          :loading="loading"
-          :current-record-id="currentRecordRouteId"
-        />
+        <UForm :state="currentRecord" @submit="handleUpdate">
+          <FormEditorLazy
+            :table-name="(route.params.table as string)"
+            mode="update"
+            v-model="currentRecord"
+            v-model:errors="updateErrors"
+            :field-map="fieldMap"
+            @has-changed="(hasChanged) => hasFormChanges = hasChanged"
+            :loading="loading"
+            :current-record-id="currentRecordRouteId"
+          />
+        </UForm>
       </CommonFormCard>
         </template>
       </CommonPanel>

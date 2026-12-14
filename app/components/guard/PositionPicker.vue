@@ -4,7 +4,7 @@
       v-for="option in options"
       :key="option.value"
       :class="[
-        'relative rounded-xl border p-4 cursor-pointer transition-colors transition-border-color',
+        'relative rounded-xl border p-4 cursor-pointer transition-colors',
         modelValue === option.value
           ? option.activeClass
           : 'border-transparent surface-muted hover:border-[var(--border-default)]',
@@ -42,7 +42,7 @@
             :class="[
               'w-5 h-5',
               modelValue === option.value
-                ? 'text-white'
+                ? 'text-current'
                 : 'text-[var(--text-tertiary)]',
             ]"
           />
@@ -102,7 +102,7 @@ const options = [
     icon: 'lucide:shield-alert',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'Runs before authentication. No user info available. Use for IP-based rules and global rate limiting.',
     tags: [
       { label: 'Before JWT', color: 'warning' as const },
@@ -116,7 +116,7 @@ const options = [
     icon: 'lucide:shield-check',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     description: 'Runs after authentication and role check. User info available. Use for per-user rate limiting and user-scoped rules.',
     tags: [
       { label: 'After Role check', color: 'info' as const },

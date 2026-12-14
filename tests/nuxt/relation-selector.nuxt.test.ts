@@ -177,7 +177,7 @@ describe('FormRelationSelector', () => {
         filter: { name: { _eq: 'Alice' } },
         meta: 'filterCount',
       })
-      expect(wrapper.text()).toContain('1 records')
+      expect(wrapper.text()).toContain('1 record')
     } finally { wrapper.unmount() }
   })
 

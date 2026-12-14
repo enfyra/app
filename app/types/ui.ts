@@ -48,6 +48,8 @@ export interface DataTableProps<TRow extends object = Record<string, unknown>> e
   searchable?: boolean;
   searchPlaceholder?: string;
   searchLabel?: string;
+  syncUrlPage?: boolean;
+  bordered?: boolean;
 }
 
 export interface RouteLoadingProps {
@@ -141,7 +143,7 @@ export interface DialogFooterAction {
   type?: "button" | "submit";
   form?: string;
   closeOnClick?: boolean;
-  onClick?: () => void;
+  onClick?: () => unknown;
 }
 
 export interface AccountPanelItem {
@@ -186,6 +188,15 @@ export interface AccountPanelItem {
   onToggle?: () => void;
 }
 
+export interface ConfirmOptions {
+  title?: string;
+  content?: string;
+  confirmText?: string;
+  cancelText?: string;
+  tone?: 'primary' | 'danger' | 'warning';
+  variant?: 'default' | 'unsaved';
+}
+
 export type UniqueCheckStatus = 'idle' | 'checking' | 'valid' | 'invalid' | 'incomplete';
 
 export interface SettingsCardAction {
@@ -195,7 +206,6 @@ export interface SettingsCardAction {
   onClick?: () => void;
   loading?: boolean;
   disabled?: boolean;
-  block?: boolean;
 }
 
 export interface SettingsCardHeaderAction {

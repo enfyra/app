@@ -272,7 +272,23 @@ function toCollapsedMenuItem(item: NavigationMenuItem): DropdownMenuItem {
   };
 }
 
+function getCollapsedBadgeText(badge: NavigationMenuItem['badge']): string {
+  if (badge === undefined || badge === null) return '';
+  if (typeof badge === 'string' || typeof badge === 'number') return String(badge);
+  return String(badge.label ?? '');
+}
+
 const nativeNavigationItems = computed<NavigationMenuItem[][]>(() => navigationItems.value.map(group => group.map(toNavigationItem)));
+const collapsedBranchActiveMap = computed<Record<string, boolean>>(() => {
+  const map: Record<string, boolean> = {};
+  for (const group of navigationItems.value) {
+    for (const item of group) {
+      const key = String(item.to || item.label);
+      map[key] = Boolean(item.active || item.branchActive);
+    }
+  }
+  return map;
+});
 const navigationMenuUi = {
   root: 'w-full',
   list: 'gap-1',
@@ -291,8 +307,8 @@ const bottomGroups = computed(() => {
   return visibleGroups.value.filter(g => g.position === 'bottom');
 });
 
-const renderExpandedSidebarContent = computed(() => sidebarVisible.value);
-const showExpandedSidebarLabels = computed(() => sidebarVisible.value);
+const renderExpandedSidebarContent = computed(() => isMobileSidebar.value || sidebarVisible.value);
+const showExpandedSidebarLabels = computed(() => isMobileSidebar.value || sidebarVisible.value);
 
 watch(() => route.path, () => {
   if (isMobileSidebar.value) setSidebarVisible(false);
@@ -326,14 +342,21 @@ onUnmounted(() => {
         class="flex w-full min-w-0 items-center overflow-hidden p-3 lg:min-h-14 lg:px-3.5 lg:py-0 group-data-[state=collapsed]/sidebar:px-2"
         :class="!renderExpandedSidebarContent ? 'justify-center gap-0' : 'gap-3'"
       >
-        <div class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--brand-700)] bg-[var(--nav-item-active-bg)] text-[var(--nav-count-active-text)] shadow-[var(--shadow-md)]">
-          <img v-if="faviconUrl" :src="faviconUrl" alt="Favicon" class="w-full h-full object-cover" />
-          <UIcon v-else name="lucide:blocks" class="h-5 w-5" />
-        </div>
-        <div v-if="renderExpandedSidebarContent" class="min-w-0 flex-1 transition-opacity duration-[var(--duration-instant)]" :class="{ 'opacity-0': !showExpandedSidebarLabels }">
-          <p class="m-0 truncate text-[15px] font-bold leading-5 text-[var(--text-primary)]">{{ settings?.projectName || 'Enfyra' }}</p>
-          <p class="m-0 mt-0.5 truncate text-xs font-medium leading-4 text-[var(--text-tertiary)]">{{ settings?.projectDescription || 'Control plane' }}</p>
-        </div>
+        <NuxtLink
+          to="/"
+          class="flex min-w-0 items-center rounded-[var(--radius-control)] focus-visible:outline-2 focus-visible:outline-primary"
+          :class="!renderExpandedSidebarContent ? 'justify-center gap-0' : 'flex-1 gap-3'"
+          :aria-label="settings?.projectName || 'Home'"
+        >
+          <div class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--brand-700)] bg-[var(--nav-item-active-bg)] text-[var(--nav-count-active-text)] shadow-[var(--shadow-md)]">
+            <img v-if="faviconUrl" :src="faviconUrl" alt="Favicon" class="w-full h-full object-cover" />
+            <UIcon v-else name="lucide:blocks" class="h-5 w-5" />
+          </div>
+          <div v-if="renderExpandedSidebarContent" class="min-w-0 flex-1 transition-opacity duration-[var(--duration-instant)]" :class="{ 'opacity-0': !showExpandedSidebarLabels }">
+            <p class="m-0 truncate text-[15px] font-bold leading-5 text-[var(--text-primary)]">{{ settings?.projectName || 'Enfyra' }}</p>
+            <p class="m-0 mt-0.5 truncate text-xs font-medium leading-4 text-[var(--text-tertiary)]">{{ settings?.projectDescription || 'Control plane' }}</p>
+          </div>
+        </NuxtLink>
         <UButton
           v-if="isMobileSidebar"
           icon="lucide:x"
@@ -414,13 +437,22 @@ onUnmounted(() => {
                           color="neutral"
                           variant="ghost"
                           :aria-label="item.label"
+                          :title="item.children?.length ? item.label : undefined"
                           v-bind="{
                             ...(item.disabled === undefined ? {} : { disabled: item.disabled }),
                             ...(item.children?.length || item.to === undefined ? {} : { to: item.to }),
                           }"
-                          class="mx-auto !size-9 justify-center !p-0"
-                          :class="item.active ? '!text-[var(--nav-item-hover-text)] !bg-[var(--nav-item-hover-bg)]' : undefined"
-                        />
+                          class="relative mx-auto !size-9 justify-center !p-0"
+                          :class="(item.active || collapsedBranchActiveMap[String(item.value)]) ? '!text-[var(--nav-item-hover-text)] !bg-[var(--nav-item-hover-bg)]' : undefined"
+                        >
+                          <span
+                            v-if="item.badge !== undefined"
+                            class="pointer-events-none absolute -top-0.5 -right-0.5 flex min-w-2 items-center justify-center rounded-full bg-[var(--md-primary)] text-[9px] font-semibold leading-none text-[var(--md-on-primary)]"
+                            :class="getCollapsedBadgeText(item.badge) === '•' || !getCollapsedBadgeText(item.badge) ? 'h-2 w-2' : 'h-4 px-1'"
+                          >
+                            {{ getCollapsedBadgeText(item.badge) === '•' ? '' : getCollapsedBadgeText(item.badge) }}
+                          </span>
+                        </UButton>
                         <template #item-label="{ item: child }">
                           <span>{{ child.label }}</span>
                           <UBadge v-if="child.badge" v-bind="child.badge" size="xs" class="ms-2" />

@@ -96,7 +96,7 @@
 
     --text-primary: var(--md-on-surface);
     --text-secondary: var(--md-on-surface-variant);
-    --text-tertiary: color-mix(in srgb, var(--md-on-surface-variant) 70%, var(--md-surface));
+    --text-tertiary: color-mix(in srgb, var(--md-on-surface-variant) 82%, var(--md-surface));
     --text-quaternary: color-mix(in srgb, var(--md-on-surface) 58%, var(--md-surface));
     --text-disabled: color-mix(in srgb, var(--md-on-surface) 48%, var(--md-surface));
     --text-muted: var(--text-tertiary);
@@ -131,6 +131,13 @@
     --switch-unchecked-bg: color-mix(in srgb, var(--md-outline) 45%, var(--block-high));
     --switch-unchecked-thumb: var(--block-base);
     --switch-unchecked-icon: var(--md-on-surface-variant);
+
+    --tabs-pill-tray-bg: var(--block-high);
+    --tabs-pill-tray-border: var(--border-structural);
+    --tabs-pill-active-bg: var(--surface-default);
+    --tabs-pill-active-ring: color-mix(in srgb, var(--md-on-surface) 8%, transparent);
+    --tabs-pill-active-shadow: var(--shadow-xs);
+    --tabs-pill-hover-bg: color-mix(in srgb, var(--md-on-surface) 5%, transparent);
 
     --action-primary-bg: var(--md-primary);
     --action-primary-bg-hover: color-mix(in srgb, var(--md-primary) 82%, var(--md-on-primary-container));
@@ -454,19 +461,19 @@
 :root {
   --ui-bg: var(--surface-default) !important;
   --ui-bg-muted: var(--surface-muted) !important;
-  --ui-bg-elevated: var(--md-surface-container) !important;
-  --ui-bg-accented: var(--state-primary-soft-bg) !important;
-  --ui-bg-inverted: var(--md-primary) !important;
+  --ui-bg-elevated: var(--surface-muted) !important;
+  --ui-bg-accented: var(--block-high) !important;
+  --ui-bg-inverted: var(--md-inverse-surface) !important;
   --ui-text: var(--text-secondary) !important;
   --ui-text-highlighted: var(--text-primary) !important;
-  --ui-text-muted: var(--text-secondary) !important;
-  --ui-text-toned: var(--text-tertiary) !important;
+  --ui-text-muted: var(--text-tertiary) !important;
+  --ui-text-toned: var(--text-secondary) !important;
   --ui-text-dimmed: var(--text-quaternary) !important;
-  --ui-text-inverted: var(--md-on-primary) !important;
+  --ui-text-inverted: var(--md-inverse-on-surface) !important;
   --ui-border: var(--border-default) !important;
   --ui-border-muted: var(--border-subtle) !important;
-  --ui-border-accented: var(--state-primary-outline-border) !important;
-  --ui-border-inverted: var(--md-primary) !important;
+  --ui-border-accented: var(--border-structural) !important;
+  --ui-border-inverted: var(--md-inverse-surface) !important;
   --ui-ring: var(--md-primary) !important;
 }
 
@@ -489,6 +496,17 @@
   --card-border-hover: color-mix(in srgb, var(--md-primary) 42%, var(--card-border));
   --shell-main-border: color-mix(in srgb, #ffffff 18%, var(--surface-workspace));
   --text-tertiary: color-mix(in srgb, var(--md-on-surface-variant) 80%, var(--md-surface));
+  --ui-color-primary-50: color-mix(in srgb, var(--md-on-primary-container) 90%, #ffffff) !important;
+  --ui-color-primary-100: var(--md-on-primary-container) !important;
+  --ui-color-primary-200: color-mix(in srgb, var(--md-primary) 85%, #ffffff) !important;
+  --ui-color-primary-300: var(--md-primary) !important;
+  --ui-color-primary-400: var(--md-primary) !important;
+  --ui-color-primary-500: color-mix(in srgb, var(--md-primary) 82%, var(--md-primary-container)) !important;
+  --ui-color-primary-600: color-mix(in srgb, var(--md-primary) 55%, var(--md-primary-container)) !important;
+  --ui-color-primary-700: var(--md-primary-container) !important;
+  --ui-color-primary-800: color-mix(in srgb, var(--md-primary-container) 78%, var(--block-base)) !important;
+  --ui-color-primary-900: color-mix(in srgb, var(--md-primary-container) 55%, var(--block-base)) !important;
+  --ui-color-primary-950: color-mix(in srgb, var(--md-primary-container) 32%, var(--block-base)) !important;
   --menu-item-hover-bg: color-mix(in srgb, var(--md-primary) 16%, var(--block-base));
   --state-neutral-soft-bg-hover: color-mix(in srgb, var(--md-primary) 16%, var(--block-base));
   --nav-item-active-bg: var(--md-primary-container);
@@ -533,6 +551,12 @@
   --switch-unchecked-bg: color-mix(in srgb, var(--md-outline) 42%, var(--block-high));
   --switch-unchecked-thumb: var(--md-on-surface);
   --switch-unchecked-icon: var(--block-base);
+
+  --tabs-pill-tray-bg: #16161b;
+  --tabs-pill-active-bg: #2e2e36;
+  --tabs-pill-active-ring: color-mix(in srgb, #ffffff 11%, transparent);
+  --tabs-pill-active-shadow: 0 1px 3px rgb(0 0 0 / 45%);
+  --tabs-pill-hover-bg: color-mix(in srgb, #ffffff 6%, transparent);
 
   /* Dark separates canvas, frame, and cards by lightness while staying clear of
      near-black. Accent stays on actions and selected states. */

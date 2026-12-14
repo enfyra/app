@@ -36,4 +36,6 @@ export interface SettingsTableProps<TRow extends object = Record<string, unknown
   enableRowSelection?: boolean
   bulkAction?: SettingsBulkAction<TRow>
   selectionDisabled?: boolean
+  bordered?: boolean
+  syncUrlPage?: boolean
 }

@@ -64,6 +64,17 @@ function syncSearchToUrl(value: string) {
   }
 }
 
+function submitSearch(value: string) {
+  if (searchTimeout) {
+    clearTimeout(searchTimeout);
+    searchTimeout = null;
+  }
+  searchQuery.value = value;
+  syncSearchToUrl(value);
+  page.value = 1;
+  void fetchCollections();
+}
+
 watch(searchQuery, (newVal) => {
   if (searchTimeout) clearTimeout(searchTimeout);
 
@@ -126,8 +137,8 @@ const {
 } = useStableListState(() => apiData.value?.data, () => loading.value);
 const total = computed(() => apiData.value?.meta?.filterCount ?? 0);
 const columns: ColumnDef<Record<string, any>>[] = [
-  settingsTextColumn('name', 'Collection'),
-  settingsTextColumn('description', 'Description'),
+  settingsTextColumn('name', 'Collection', 'max-w-[15rem]'),
+  settingsTextColumn('description', 'Description', 'max-w-[18rem]'),
   {
     id: 'fields',
     header: 'Fields',
@@ -139,7 +150,7 @@ const columns: ColumnDef<Record<string, any>>[] = [
     header: 'API path',
     enableSorting: false,
     accessorFn: collection => collection.name ? `/${collection.name}` : '_',
-    cell: ({ getValue }) => h('span', { class: 'block truncate font-mono', title: String(getValue()) }, String(getValue())),
+    cell: ({ getValue }) => h('span', { class: 'block max-w-[15rem] truncate font-mono', title: String(getValue()) }, String(getValue())),
   },
   {
     accessorKey: 'isSystem',
@@ -209,7 +220,7 @@ watch(
       v-model:search="searchQuery"
       search-placeholder="Search collections…"
       search-label="Search collections by table name"
-      @search="page = 1"
+      @search="submitSearch"
     >
       <template #toolbar-actions>
         <USelect

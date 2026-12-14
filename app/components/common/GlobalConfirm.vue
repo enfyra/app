@@ -10,12 +10,24 @@ watch(
   }
 );
 
-const isDestructive = computed(() => {
+const resolvedTone = computed(() => {
+  if (options.value.tone) {
+    return options.value.tone;
+  }
   const text = options.value.confirmText?.toLowerCase() || '';
-  return text.includes('delete') || text.includes('remove') || text.includes('destroy');
+  if (text.includes('delete') || text.includes('remove') || text.includes('destroy')) {
+    return 'danger';
+  }
+  return 'primary';
 });
 
 const isUnsavedChanges = computed(() => {
+  if (options.value.variant === 'unsaved') {
+    return true;
+  }
+  if (options.value.variant === 'default') {
+    return false;
+  }
   const title = options.value.title?.toLowerCase() || '';
   const content = options.value.content?.toLowerCase() || '';
   const confirmText = options.value.confirmText?.toLowerCase() || '';
@@ -68,7 +80,6 @@ onUnmounted(() => {
   <CommonModal
     v-else
     v-model:open="isVisible"
-    :handle="false"
     :ui="{
       overlay: 'z-[150]',
       content: 'z-[150]',
@@ -76,7 +87,7 @@ onUnmounted(() => {
     :cancel-action="cancelAction"
     :primary-action="{
       label: options.confirmText,
-      ...(isDestructive ? { tone: 'danger' } : {}),
+      tone: resolvedTone,
       onClick: onConfirm,
     }"
   >

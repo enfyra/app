@@ -53,7 +53,7 @@ describe('Settings table', () => {
     expect(badge.element.closest('.eapp-table-toolbar')).not.toBeNull()
     expect(wrapper.get('.eapp-settings-pagination').text()).toContain('1–10')
     await wrapper.setProps({ total: 1 })
-    expect(badge.text()).toBe('1 records')
+    expect(badge.text()).toBe('1 record')
     await wrapper.setProps({ total: 0, data: [] })
     expect(badge.text()).toBe('0 records')
   })

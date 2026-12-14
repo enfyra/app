@@ -805,7 +805,7 @@ function getMobileColumnActions(column: any, index: number) {
           <UIcon name="lucide:columns" :class="(isMobile || isTablet) ? 'text-xs text-current' : 'text-sm text-current'" />
         </div>
         <div class="min-w-0 flex-1">
-          <h2 :class="(isMobile || isTablet) ? 'text-base font-semibold text-foreground truncate' : 'text-xl font-semibold text-foreground'">
+          <h2 :class="(isMobile || isTablet) ? 'text-base font-semibold text-[var(--text-primary)] truncate' : 'text-xl font-semibold text-[var(--text-primary)]'">
             {{ editingIndex !== null ? "Edit Column" : "New Column" }}
           </h2>
           <p :class="(isMobile || isTablet) ? 'text-xs text-muted-foreground truncate' : 'text-sm text-muted-foreground'">
@@ -824,7 +824,7 @@ function getMobileColumnActions(column: any, index: number) {
           >
             <div :class="(isMobile || isTablet) ? 'flex items-center gap-1.5 mb-3' : 'flex items-center gap-2 mb-4'">
               <UIcon name="lucide:edit-3" class="text-info" :size="(isMobile || isTablet) ? '16' : '18'" />
-              <h3 :class="(isMobile || isTablet) ? 'text-sm font-semibold text-foreground' : 'text-lg font-semibold text-foreground'">
+              <h3 :class="(isMobile || isTablet) ? 'text-sm font-semibold text-[var(--text-primary)]' : 'text-lg font-semibold text-[var(--text-primary)]'">
                 Column Properties
               </h3>
             </div>

@@ -54,8 +54,6 @@ const panelSections: PanelSection[] = [
     label: 'Extensions',
     value: 'extensions',
     icon: 'lucide:puzzle',
-    title: 'Extension Manager',
-    description: 'Manage dynamic pages, widgets, and global shell extensions',
   },
 ];
 
@@ -944,7 +942,7 @@ watch(showExtensionDrawer, async (isOpen, wasOpen) => {
 
 <template>
   <div class="eapp-page-constrained space-y-6">
-    <CommonPanel :model-value="activeTab" :sections="panelSections" @update:model-value="handleTabChange">
+    <CommonPanel :model-value="activeTab" :sections="panelSections" :body-class="activeTab === 'extensions' ? '!p-0' : ''" @update:model-value="handleTabChange">
       <template #menus>
         <MenuVisualEditor
           :menus="menus"
@@ -963,6 +961,8 @@ watch(showExtensionDrawer, async (isOpen, wasOpen) => {
 
       <template #extensions>
         <DataTableSettingsTable
+          :bordered="false"
+          :sync-url-page="activeTab === 'extensions'"
           header-name="Extension Manager"
           v-model:page="extensionPage"
           :data="extensions"

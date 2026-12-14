@@ -28,16 +28,12 @@ const logSections = computed(() => [
     label: 'System errors',
     value: 'system',
     icon: 'lucide:bug',
-    title: 'Server Logs',
-    description: 'Trace system errors and user script logs by correlation ID',
     disabled: !canRead('/enfyra_system_error'),
   },
   {
     label: 'User logs',
     value: 'user',
     icon: 'lucide:terminal',
-    title: 'Server Logs',
-    description: 'Trace system errors and user script logs by correlation ID',
     disabled: !canRead('/enfyra_user_log'),
   },
 ]);
@@ -147,10 +143,7 @@ watch(kind, async () => {
   detailOpen.value = false;
   await nextTick();
   try {
-    await Promise.all([
-      search(),
-      new Promise(resolve => setTimeout(resolve, 420)),
-    ]);
+    await search();
   } finally {
     if (generation === tabLoadGeneration) tabLoading.value = false;
   }
@@ -172,11 +165,15 @@ onMounted(() => { if (!canRead(path.value) && canRead('/enfyra_user_log')) kind.
       </div>
     </div>
 
-    <CommonPanel v-model="kind" :sections="logSections">
+    <CommonPanel v-model="kind" :sections="logSections" body-class="!p-0">
       <template v-for="section in logSections" :key="section.value" #[section.value]>
-        <div v-if="canRead(path)" class="space-y-4">
-          <UAlert v-if="error" color="error" title="Could not load logs" :description="error.message" />
+        <div v-if="canRead(path)">
+          <div v-if="error" class="p-3 md:p-5">
+            <UAlert color="error" title="Could not load logs" :description="error.message" />
+          </div>
           <DataTableSettingsTable
+            :bordered="false"
+            :sync-url-page="kind === section.value"
             :header-name="kind === 'system' ? 'Recent system errors' : 'Recent user logs'"
             header-description="Newest first · retained for 30 days"
             v-model:page="page"
@@ -237,7 +234,9 @@ onMounted(() => { if (!canRead(path.value) && canRead('/enfyra_user_log')) kind.
           </DataTableSettingsTable>
         </div>
 
-        <CommonEmptyState v-if="!canRead(path)" title="Access denied" description="A route read permission is required to view these logs." icon="lucide:lock" />
+        <div v-if="!canRead(path)" class="p-3 md:p-5">
+          <CommonEmptyState title="Access denied" description="A route read permission is required to view these logs." icon="lucide:lock" />
+        </div>
       </template>
     </CommonPanel>
 

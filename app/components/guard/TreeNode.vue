@@ -2,7 +2,7 @@
   <div class="guard-tree-node">
     <div
       :class="[
-        'relative rounded-xl border transition-colors transition-border-color',
+        'relative rounded-xl border transition-colors',
         depth === 0
           ? 'eapp-bordered-region p-4'
           : 'border-transparent bg-[var(--surface-muted)] p-3',
@@ -19,13 +19,13 @@
             :class="[
               'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0',
               depth === 0
-                ? 'bg-gradient-to-br from-[var(--st-warning)] to-[var(--md-primary)]'
-                : 'bg-gradient-to-br from-[var(--md-primary)] to-[var(--md-tertiary)]',
+                ? 'bg-[var(--state-warning-soft-bg)] text-[var(--state-warning-soft-text)] ring-1 ring-inset ring-[var(--state-warning-outline-border)]'
+                : 'bg-[var(--state-primary-soft-bg)] text-[var(--state-primary-soft-text)] ring-1 ring-inset ring-[var(--state-primary-outline-border)]',
             ]"
           >
             <UIcon
               :name="depth === 0 ? 'lucide:shield' : 'lucide:git-branch'"
-              class="w-4 h-4 text-white"
+              class="w-4 h-4"
             />
           </div>
           <div class="min-w-0 flex-1">
@@ -91,7 +91,7 @@
           :animation="200"
           handle=".drag-handle-rule"
           ghost-class="guard-ghost"
-          item-key="id"
+          :item-key="getIdFieldName()"
           :group="{ name: `rules-${getId(guard)}`, pull: false, put: false }"
           @end="handleRuleReorder"
           :disabled="readonly"
@@ -100,7 +100,7 @@
           <template #item="{ element: rule }">
             <div
               :class="[
-                'flex items-center justify-between gap-2 p-2.5 rounded-lg border border-transparent surface-muted transition-colors transition-border-color',
+                'flex items-center justify-between gap-2 p-2.5 rounded-lg border border-transparent surface-muted transition-colors',
                 !readonly ? 'hover:border-[var(--border-default)] cursor-pointer' : '',
               ]"
               @click="!readonly && $emit('editRule', rule, guard)"
@@ -181,7 +181,7 @@
           :animation="200"
           handle=".drag-handle-guard"
           ghost-class="guard-ghost"
-          item-key="id"
+          :item-key="getIdFieldName()"
           :group="{ name: `children-${getId(guard)}`, pull: false, put: false }"
           @end="handleChildReorder"
           :disabled="readonly"
@@ -266,7 +266,7 @@ const emit = defineEmits<{
   reorderChildren: [payload: { items: any[] }];
 }>();
 
-const { getId } = useDatabase();
+const { getId, getIdFieldName } = useDatabase();
 
 const localRules = ref<any[]>([]);
 const localChildren = ref<any[]>([]);
@@ -286,14 +286,14 @@ function handleChildReorder() {
 
 function getChildRules(child: any) {
   return props.allRules.filter(
-    (r: any) => String(getId(r.guard) || getId(r.guard?.id)) === String(getId(child)),
+    (r: any) => String(getId(r.guard)) === String(getId(child)),
   );
 }
 
 function getChildChildren(child: any) {
   return props.allGuards.filter(
     (g: any) => {
-      const parentId = g.parent ? (getId(g.parent) || getId(g.parent?.id)) : null;
+      const parentId = g.parent ? getId(g.parent) : null;
       return String(parentId) === String(getId(child));
     },
   );

@@ -362,4 +362,54 @@ describe('socket bridge real transport', () => {
     await vi.waitFor(() => expect(errors).toEqual([ENFYRA_SOCKET_AUTH_ERROR]), { timeout: 3000 });
     expect(retries).toBe(0);
   });
+
+  it('accepts WebSocket upgrades when query string omits a trailing slash before ?', async () => {
+    const upstreamHttp = createServer();
+    const upstream = new EngineServer({ transports: ['websocket'] });
+    engines.push(upstream);
+    upstream.attach(upstreamHttp, { path: '/socket.io' });
+    config.public.apiUrl = await listen(upstreamHttp);
+
+    const url = await createBridge();
+    const target = new URL(url);
+    const { statusLine, frame } = await new Promise<{ statusLine: string; frame: string }>((resolve, reject) => {
+      import('node:http').then(({ request }) => {
+        const req = request({
+          hostname: target.hostname,
+          port: target.port,
+          path: '/ws/socket.io?EIO=4&transport=websocket',
+          headers: {
+            Connection: 'Upgrade',
+            Upgrade: 'websocket',
+            'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+            'Sec-WebSocket-Version': '13',
+            origin: url,
+          },
+        });
+        req.on('upgrade', (res, socket, head) => {
+          const onData = (buf: Buffer) => {
+            socket.destroy();
+            resolve({
+              statusLine: `${res.statusCode} ${res.statusMessage}`,
+              frame: buf.toString('utf8'),
+            });
+          };
+          if (head.length > 0) onData(head);
+          else socket.once('data', onData);
+        });
+        req.on('response', (res) => {
+          socketCleanup();
+          reject(new Error(`Unexpected HTTP ${res.statusCode}`));
+          function socketCleanup() {
+            res.resume();
+          }
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    });
+
+    expect(statusLine).toBe('101 Switching Protocols');
+    expect(frame).toContain('"sid"');
+  });
 });

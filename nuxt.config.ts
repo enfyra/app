@@ -85,7 +85,7 @@ export default defineNuxtConfig({
             html, body, #__nuxt {
               width: 100% !important;
               min-height: 100% !important;
-              overflow-x: hidden !important;
+              overflow-x: clip !important;
               overscroll-behavior-x: auto !important;
               touch-action: pan-x pan-y !important;
             }

@@ -2,8 +2,6 @@ import { getCurrentInstance, markRaw, onUnmounted, resolveComponent } from "vue"
 import { compareMenuOrder, sortMenuItems } from "~/utils/menu-order";
 import { findBestMenuRouteMatch, isDynamicMenuPath } from "~/utils/menu-route-patterns";
 
-const menuItemOwners = new Map<string, number>();
-
 function normalizePath(path?: string): string {
   if (!path) return "";
   return path.startsWith("/") ? path : "/" + path;
@@ -19,6 +17,9 @@ function normalizePathForMatch(path?: string): string {
 
 export function useMenuRegistry() {
   const menuItems = useState<MenuItem[]>("menu-items", () => []);
+  const menuItemOwners = useState<Record<string, number>>("menu-item-owners", () => ({}));
+  const ownerUid = getCurrentInstance()?.uid;
+  const ownedMenuIds = new Set<string>();
   const { getId } = useDatabase();
 
   const menuGroups = computed(() => {
@@ -98,12 +99,8 @@ export function useMenuRegistry() {
       menuItems.value.push(processedItem);
     }
     if (ownerUid !== undefined) {
-      menuItemOwners.set(item.id, ownerUid);
-      onUnmounted(() => {
-        if (menuItemOwners.get(item.id) === ownerUid) {
-          unregisterMenuItem(item.id);
-        }
-      });
+      menuItemOwners.value = { ...menuItemOwners.value, [item.id]: ownerUid };
+      ownedMenuIds.add(item.id);
     }
   };
 
@@ -112,8 +109,25 @@ export function useMenuRegistry() {
     if (index > -1) {
       menuItems.value.splice(index, 1);
     }
-    menuItemOwners.delete(id);
+    if (id in menuItemOwners.value) {
+      const nextOwners = { ...menuItemOwners.value };
+      delete nextOwners[id];
+      menuItemOwners.value = nextOwners;
+    }
+    ownedMenuIds.delete(id);
   };
+
+  if (ownerUid !== undefined) {
+    onUnmounted(() => {
+      for (const id of [...ownedMenuIds]) {
+        if (menuItemOwners.value[id] === ownerUid) {
+          unregisterMenuItem(id);
+        } else {
+          ownedMenuIds.delete(id);
+        }
+      }
+    });
+  }
 
   const getMenuItemsBySidebar = (sidebarId: number | string) => {
     const normalizedId = String(sidebarId);
@@ -136,7 +150,7 @@ export function useMenuRegistry() {
 
   const clearAllMenus = () => {
     menuItems.value = [];
-    menuItemOwners.clear();
+    menuItemOwners.value = {};
   };
 
   const registerAllMenusFromApi = async (menuDefinitions: MenuDefinition[]) => {
@@ -241,12 +255,20 @@ export function useMenuRegistry() {
     }
 
     const baseItems: MenuItem[] = [];
+    const nextOwners = { ...menuItemOwners.value };
+    let ownersChanged = false;
     for (const item of menuItems.value) {
       if (item.id.startsWith("data-")) {
-        menuItemOwners.delete(item.id);
+        if (item.id in nextOwners) {
+          delete nextOwners[item.id];
+          ownersChanged = true;
+        }
       } else {
         baseItems.push(item);
       }
+    }
+    if (ownersChanged) {
+      menuItemOwners.value = nextOwners;
     }
 
     if (!routes || routes.length === 0) {

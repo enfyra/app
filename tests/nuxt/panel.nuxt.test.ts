@@ -145,8 +145,11 @@ describe('Shared panel', () => {
     } finally { wrapper.unmount() }
   })
 
-  it('keeps pill navigation independent of the header underline and uses theme roles', async () => {
-    const items = [{ label: 'Overview', value: 'overview' }, { label: 'Usage', value: 'usage' }]
+  it('keeps pill navigation auto-fit and independent of the header underline with elevated neutral tokens', async () => {
+    const items = [
+      { label: 'Overview', value: 'overview', icon: 'lucide:layout-grid', badge: '4' },
+      { label: 'Usage', value: 'usage', icon: 'lucide:activity' },
+    ]
     expect(availableComponents.UTabs).toBe(UTabs)
     const wrapper = await mountSuspended(Panel, {
       props: { sections },
@@ -155,13 +158,43 @@ describe('Shared panel', () => {
       },
     })
     try {
-      const pill = wrapper.findAllComponents(UTabs)[1]!
-      const ui = tv({ extend: tabsTheme, ...(useAppConfig().ui.tabs as unknown as typeof tabsTheme) })({ variant: 'pill', color: 'primary', orientation: 'horizontal' })
-      expect(pill.get('[data-slot="list"]').classes()).toContain('bg-elevated')
-      expect(pill.get('[data-slot="list"]').classes()).not.toContain('border-b-0')
-      expect(ui.indicator()).toContain('bg-primary')
-      expect(ui.indicator()).not.toContain('!bottom-0')
-      expect(pill.get('[data-slot="trigger"]').classes()).toContain('data-[state=active]:text-inverted')
+      const [headerTabs, pill] = wrapper.findAllComponents(UTabs)
+      const tabsConfig = useAppConfig().ui.tabs as unknown as typeof tabsTheme
+      const pillUi = tv({ extend: tabsTheme, ...tabsConfig })({ variant: 'pill', color: 'primary', orientation: 'horizontal' })
+      const neutralPillUi = tv({ extend: tabsTheme, ...tabsConfig })({ variant: 'pill', color: 'neutral', orientation: 'horizontal' })
+      const linkUi = tv({ extend: tabsTheme, ...tabsConfig })({ variant: 'link', color: 'primary', orientation: 'horizontal' })
+
+      expect(headerTabs!.get('[data-slot="list"]').classes()).toContain('w-full')
+      expect(linkUi.indicator().split(/\s+/)).toContain('!h-px')
+      expect(linkUi.indicator().split(/\s+/)).toContain('!bottom-0')
+      expect(linkUi.list().split(/\s+/)).toContain('w-fit')
+      expect(linkUi.list().split(/\s+/)).not.toContain('w-full')
+      expect(linkUi.trigger().split(/\s+/)).toContain('grow-0')
+      expect(linkUi.trigger().split(/\s+/)).not.toContain('grow')
+      expect(linkUi.trailingBadge().split(/\s+/)).not.toContain('bg-[var(--state-warning-soft-bg)]')
+
+      const pillListClasses = pill!.get('[data-slot="list"]').classes()
+      const pillTriggerClasses = pill!.get('[data-slot="trigger"]').classes()
+      const pillIconClasses = pill!.get('[data-slot="leadingIcon"]').classes()
+      expect(pillListClasses).toContain('w-fit')
+      expect(pillListClasses).toContain('max-w-full')
+      expect(pillListClasses).not.toContain('w-full')
+      expect(pillListClasses).not.toContain('border-b-0')
+      expect(pillListClasses).toContain('bg-[var(--tabs-pill-tray-bg)]')
+      expect(pillListClasses).toContain('border-[var(--tabs-pill-tray-border)]')
+      expect(pillTriggerClasses).toContain('grow-0')
+      expect(pillTriggerClasses).not.toContain('grow')
+      expect(pillTriggerClasses).toContain('data-[state=inactive]:text-[var(--text-tertiary)]')
+      expect(pillTriggerClasses).toContain('hover:data-[state=inactive]:not-disabled:text-[var(--text-primary)]')
+      expect(pillTriggerClasses).toContain('data-[state=active]:text-[var(--text-primary)]')
+      expect(pillTriggerClasses).not.toContain('data-[state=active]:text-inverted')
+      expect(pillIconClasses).toContain('group-data-[state=active]:text-[var(--md-primary)]')
+      expect(pill!.get('[data-slot="trailingBadge"]').classes()).not.toContain('bg-[var(--state-warning-soft-bg)]')
+
+      expect(pillUi.indicator().split(/\s+/)).toContain('bg-[var(--tabs-pill-active-bg)]')
+      expect(pillUi.indicator().split(/\s+/)).not.toContain('bg-primary')
+      expect(pillUi.indicator().split(/\s+/)).not.toContain('!bottom-0')
+      expect(neutralPillUi.leadingIcon().split(/\s+/)).toContain('group-data-[state=active]:text-[var(--text-primary)]')
     } finally { wrapper.unmount() }
   })
 })

@@ -21,7 +21,7 @@ const emit = defineEmits<{
   'move-menu-to': [payload: { menu: MenuDefinition; newParent: MenuDefinition | null }];
 }>();
 
-const { getId } = useDatabase();
+const { getId, getIdFieldName } = useDatabase();
 const { isDesktop } = useScreen();
 const { hasPermission } = usePermissions();
 const { settings } = useGlobalState();
@@ -109,7 +109,7 @@ function handleChildrenReorder() {
 
       return {
         ...originalMenu,
-        parent: { id: parentId } as any,
+        parent: { [getIdFieldName()]: parentId } as any,
         order: nextOrder
       };
     })
@@ -591,7 +591,7 @@ function handleDragEnd() {
         @start="handleDragStart"
         @end="handleDragEnd"
         @change="handleChildrenReorder"
-        item-key="id"
+        :item-key="getIdFieldName()"
         class="menu-editor-children drop-zone"
         :class="{ 'is-empty': !hasChildren, 'is-dragging-target': showChildDropHint }"
       >

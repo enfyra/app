@@ -60,6 +60,19 @@ const menuItems = computed<DropdownMenuItem[][]>(() => [
         <UIcon :name="option.icon" class="size-4" />
       </button>
     </div>
+    <UButton
+      v-if="canCreateFolder"
+      type="button"
+      icon="lucide:folder-plus"
+      color="neutral"
+      variant="outline"
+      size="sm"
+      :disabled="busy || moveMode"
+      aria-label="New folder"
+      @click="emit('createFolder')"
+    >
+      <span class="hidden sm:inline">New folder</span>
+    </UButton>
     <div class="flex items-center gap-2">
       <UDropdownMenu :items="menuItems" :content="{ align: 'end' }" :ui="{ item: 'pointer-coarse:min-h-[44px]' }">
         <UButton icon="lucide:ellipsis" aria-label="Library actions" color="neutral" variant="outline" size="sm" square />

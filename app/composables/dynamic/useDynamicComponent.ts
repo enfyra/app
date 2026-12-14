@@ -203,6 +203,14 @@ export const useDynamicComponent = () => {
     }
   };
 
+  const restoreExtensionGlobals = () => {
+    if (typeof window === "undefined") return;
+    const realComposables = getComposablesObject();
+    const g = globalThis as any;
+    exposeComposables(g, realComposables);
+    exposeExtensionGlobalsToVueApp(nuxtApp.vueApp, realComposables);
+  };
+
   const loadExtensionComponentPreview = async (
     compiledCode: string,
     extensionName: string,
@@ -210,6 +218,7 @@ export const useDynamicComponent = () => {
     originalCode?: string,
     options?: { onLoadingPhase?: (phase: "packages" | "executing") => void }
   ) => {
+    let previewComposablesInjected = false;
     try {
       if (typeof window === "undefined") {
         throw new Error("Extensions can only be loaded on client-side");
@@ -241,6 +250,7 @@ export const useDynamicComponent = () => {
       const composables = getComposablesForPreview(previewState);
       exposeComposables(g, composables);
       exposeExtensionGlobalsToVueApp(nuxtApp.vueApp, composables);
+      previewComposablesInjected = true;
 
       options?.onLoadingPhase?.("executing");
       const component = await perf.time("preview: executeScript", () =>
@@ -259,6 +269,9 @@ export const useDynamicComponent = () => {
 
       return wrapWithCssLifecycle(wrappedComponent, extensionName);
     } catch (error: any) {
+      if (previewComposablesInjected) {
+        restoreExtensionGlobals();
+      }
       throw new Error(`Failed to load preview component: ${error?.message || error}`);
     }
   };
@@ -266,6 +279,7 @@ export const useDynamicComponent = () => {
   return {
     loadDynamicComponent,
     loadExtensionComponentPreview,
+    restoreExtensionGlobals,
     getPackages,
     clearCache,
     getCacheStats,

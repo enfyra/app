@@ -32,7 +32,7 @@ const runtimeSections = computed(() =>
       label: tabLabel(item.label),
       title: 'Runtime Monitor',
       description: 'Live server runtime metrics',
-      ...(count > 0 ? { badge: String(count) } : {}),
+      ...(count > 0 ? { badge: { label: String(count), color: 'warning', variant: 'soft' } } : {}),
     };
   }),
 );
@@ -73,7 +73,7 @@ const tabComponents: Record<string, Component> = {
     <template v-else>
       <CommonPanel v-model="runtime.activeTab" :sections="runtimeSections">
         <template v-for="section in runtimeSections" :key="section.value" #[section.value]>
-          <component :is="tabComponents[section.value]" v-if="tabComponents[section.value]" :runtime="runtime" />
+          <component :is="tabComponents[section.value]" v-if="tabComponents[section.value]" :runtime="runtime" :active="runtime.activeTab === section.value" />
         </template>
       </CommonPanel>
 

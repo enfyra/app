@@ -44,13 +44,13 @@
             v-for="guard in guards"
             :key="getId(guard)"
             :to="`/settings/guards/${getId(guard)}`"
-            class="flex items-center justify-between gap-3 p-3 rounded-xl border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors transition-border-color cursor-pointer"
+            class="flex items-center justify-between gap-3 p-3 rounded-xl border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors cursor-pointer"
           >
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <div
-                class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[var(--st-warning)] to-[var(--md-primary)]"
+                class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[var(--state-warning-soft-bg)] text-[var(--state-warning-soft-text)] ring-1 ring-inset ring-[var(--state-warning-outline-border)]"
               >
-                <UIcon name="lucide:shield" class="w-4 h-4 text-white" />
+                <UIcon name="lucide:shield" class="w-4 h-4" />
               </div>
               <div class="min-w-0 flex-1">
                 <h4
@@ -93,13 +93,13 @@
               v-for="guard in globalGuards"
               :key="getId(guard)"
               :to="`/settings/guards/${getId(guard)}`"
-              class="flex items-center justify-between gap-3 p-3 rounded-xl border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors transition-border-color cursor-pointer mb-2"
+              class="flex items-center justify-between gap-3 p-3 rounded-xl border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors cursor-pointer mb-2"
             >
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 <div
-                  class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[var(--md-primary)] to-[var(--md-tertiary)]"
+                  class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[var(--state-primary-soft-bg)] text-[var(--state-primary-soft-text)] ring-1 ring-inset ring-[var(--state-primary-outline-border)]"
                 >
-                  <UIcon name="lucide:globe" class="w-4 h-4 text-white" />
+                  <UIcon name="lucide:globe" class="w-4 h-4" />
                 </div>
                 <div class="min-w-0 flex-1">
                   <h4
@@ -148,13 +148,13 @@
             v-for="guard in globalGuards"
             :key="getId(guard)"
             :to="`/settings/guards/${getId(guard)}`"
-            class="flex items-center justify-between gap-3 p-3 rounded-xl border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors transition-border-color cursor-pointer mb-2"
+            class="flex items-center justify-between gap-3 p-3 rounded-xl border border-transparent surface-muted hover:border-[var(--border-default)] transition-colors cursor-pointer mb-2"
           >
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <div
-                class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-gradient-to-br from-[var(--md-primary)] to-[var(--md-tertiary)]"
+                class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 bg-[var(--state-primary-soft-bg)] text-[var(--state-primary-soft-text)] ring-1 ring-inset ring-[var(--state-primary-outline-border)]"
               >
-                <UIcon name="lucide:globe" class="w-4 h-4 text-white" />
+                <UIcon name="lucide:globe" class="w-4 h-4" />
               </div>
               <div class="min-w-0 flex-1">
                 <h4

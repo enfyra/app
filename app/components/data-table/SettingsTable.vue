@@ -14,6 +14,8 @@ const props = withDefaults(defineProps<SettingsTableProps<TRow>>(), {
   paginationLoading: false,
   paginationMode: 'offset',
   hasNextPage: false,
+  bordered: true,
+  syncUrlPage: true,
 })
 
 defineSlots<DataTableSlots<TRow>>()
@@ -167,6 +169,8 @@ const tableProps = computed<DataTableProps<TRow>>(() => ({
   enableRowSelection: selectionEnabled.value,
   selectionDisabled: Boolean(props.selectionDisabled || props.bulkAction?.pending),
   rowSelectionOptions: rowSelectionOptions.value,
+  ...(props.bordered === undefined ? {} : { bordered: props.bordered }),
+  ...(props.syncUrlPage === undefined ? {} : { syncUrlPage: props.syncUrlPage }),
 }))
 </script>
 
@@ -187,7 +191,7 @@ const tableProps = computed<DataTableProps<TRow>>(() => ({
       </template>
       <template v-if="slots['toolbar-actions'] || bulkActionsVisible" #toolbar-actions="slotData">
         <slot name="toolbar-actions" v-bind="slotData" />
-        <DataTableBulkActions v-if="bulkActionsVisible && bulkAction" :count="selectedRows.length" :on-delete="handleBulkDelete" :label="bulkAction.label" :loading="bulkAction.pending" />
+        <DataTableBulkActions v-if="bulkActionsVisible && bulkAction" :count="selectedRows.length" :on-delete="handleBulkDelete" :on-clear="() => { selectedRowIds = [] }" :label="bulkAction.label" :loading="bulkAction.pending" />
       </template>
       <template v-if="selectedRows.length || slots['pagination-summary']" #pagination-summary="slotData">
         <span v-if="selectedRows.length">{{ selectedRows.length }} selected</span>

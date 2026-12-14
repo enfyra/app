@@ -80,7 +80,7 @@ const {
   errorContext: "Load Files",
 });
 
-const pageTitle = computed(() => folder.value?.data?.[0]?.name ? `${folder.value.data[0].name} - Files Manager` : 'Files Manager');
+const pageTitle = computed(() => folder.value?.data?.[0]?.name ? `${folder.value.data[0].name} - File Manager` : 'File Manager');
 
 const folders = computed(() => childFolders.value?.data || []);
 const folderTotal = computed(() => childFolders.value?.meta?.filterCount || 0);
@@ -166,6 +166,8 @@ watch(
       :parent-id="route.params.id as string"
       :folders="folders"
       :files="files"
+      :folder-total="folderTotal"
+      :file-total="fileTotal"
       :folders-loading="childFoldersPending"
       :files-loading="filesPending"
       empty-title="No items found"

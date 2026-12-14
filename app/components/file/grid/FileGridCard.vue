@@ -48,16 +48,11 @@
           <div
             v-if="isSelectionMode"
             class="absolute right-3 top-3 z-20 rounded-md bg-[var(--surface-default)]/95 p-1.5 shadow-theme-xs backdrop-blur"
-            @click.stop="handleCheckboxClick"
-            tabindex="0"
-            role="checkbox"
-            :aria-checked="selectedItems.includes(file.id)"
-            :aria-label="`Select ${file.displayName}`"
-            @keydown.enter.prevent.stop="handleCheckboxClick"
-            @keydown.space.prevent.stop="handleCheckboxClick"
+            @click.stop
           >
             <UCheckbox
               :model-value="selectedItems.includes(file.id)"
+              :aria-label="`Select ${file.displayName}`"
               @update:model-value="handleCheckboxClick"
             />
           </div>

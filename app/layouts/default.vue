@@ -42,7 +42,6 @@
                 :description="pageHeader?.description"
                 :stats="pageHeader?.stats ? [...pageHeader.stats] : undefined"
                 :variant="pageHeader?.variant"
-                :gradient="pageHeader?.gradient"
                 :leading-icon="pageHeader?.leadingIcon"
                 :hide-leading-icon="pageHeader?.hideLeadingIcon"
               />
@@ -61,18 +60,31 @@
       <div
         v-if="showReloadBanner"
         key="metadata-banner"
+        :role="reloadFailureMessage || reloadTimeoutMessage ? 'alert' : 'status'"
+        aria-live="polite"
         class="pointer-events-none fixed right-4 top-[72px] z-[60] max-w-[min(420px,calc(100vw-2rem))] lg:right-10 lg:top-[calc(var(--shell-inset)+72px)]"
       >
         <div
-          class="pointer-events-auto flex items-center gap-2 rounded-full border bg-[var(--surface-default)] px-3 py-2 text-sm font-semibold shadow-[var(--shadow-md)]"
-          :class="reloadFailureMessage ? 'border-[var(--state-danger-outline-border)] bg-[var(--state-danger-soft-bg)] text-[var(--state-danger-soft-text)]' : 'border-[var(--card-border)] text-[var(--text-secondary)]'"
+          class="pointer-events-auto flex items-center gap-2.5 rounded-[var(--radius-panel)] border bg-[var(--surface-default)] px-3.5 py-2.5 text-sm font-semibold shadow-[var(--shadow-md)]"
+          :class="reloadFailureMessage ? 'border-[var(--state-danger-outline-border)] bg-[var(--state-danger-soft-bg)] text-[var(--state-danger-soft-text)]' : reloadTimeoutMessage ? 'border-[var(--state-warning-outline-border)] bg-[var(--state-warning-soft-bg)] text-[var(--state-warning-soft-text)]' : 'border-[var(--card-border)] text-[var(--text-secondary)]'"
         >
           <UIcon
-            :name="reloadFailureMessage ? 'lucide:circle-alert' : isReloading ? 'lucide:loader-circle' : 'lucide:check-circle'"
+            :name="reloadFailureMessage ? 'lucide:circle-alert' : reloadTimeoutMessage ? 'lucide:triangle-alert' : isReloading ? 'lucide:loader-circle' : 'lucide:check-circle'"
             class="h-4 w-4 shrink-0"
-            :class="reloadFailureMessage ? 'text-[var(--state-danger-soft-text)]' : 'text-[var(--state-primary-soft-text)]'"
+            :class="[
+              isReloading ? 'animate-spin' : '',
+              reloadFailureMessage ? 'text-[var(--state-danger-soft-text)]' : reloadTimeoutMessage ? 'text-[var(--state-warning-soft-text)]' : 'text-[var(--state-primary-soft-text)]',
+            ]"
           />
-          <span class="truncate">{{ bannerTitle }}</span>
+          <span class="min-w-0 flex-1 leading-snug">{{ bannerTitle }}</span>
+          <NuxtLink
+            v-if="reloadFailureMessage || reloadTimeoutMessage"
+            to="/settings/logs"
+            class="shrink-0 text-xs font-semibold underline underline-offset-2"
+            @click="dismissReloadBanner"
+          >
+            View logs
+          </NuxtLink>
           <UButton
             v-if="!isReloading"
             icon="lucide:x"
@@ -80,7 +92,7 @@
             variant="ghost"
             size="xs"
             aria-label="Dismiss reload status"
-            class="-mr-1 h-6 w-6 rounded-full p-0"
+            class="-mr-1 h-6 w-6 shrink-0 rounded-full p-0"
             @click="dismissReloadBanner"
           />
         </div>
@@ -91,6 +103,7 @@
 
   <div id="others-overlay"></div>
 
+  <LayoutCommandPalette />
   <CommonGlobalConfirm />
   <CommonCodeVersionModal />
   <DynamicGlobalExtensionsHost />
@@ -104,6 +117,7 @@ import {
   reloadLabels,
   reloadDoneCountdown,
   reloadFailureMessage,
+  reloadTimeoutMessage,
   dismissReloadBanner,
 } from '~/composables/shared/useAdminSocket';
 
@@ -123,6 +137,7 @@ const pageSurfaceUi = {
 const { markInitialReady } = useInitialLoading();
 const { loadRoutes } = useRoutes();
 const { registerDataMenuItemsFromRoutes } = useMenuRegistry();
+useNotify();
 useAppSettings();
 useRouterErrorHandler();
 useMobileMenuAction();
@@ -163,6 +178,7 @@ const hasSubHeaderActions = computed(() => subHeaderActions.value.length > 0);
 
 const bannerTitle = computed(() => {
   if (reloadFailureMessage.value) return reloadFailureMessage.value;
+  if (reloadTimeoutMessage.value) return reloadTimeoutMessage.value;
   if (isReloading.value) {
     const labels = reloadLabels.value;
     if (labels.length === 0) return 'Reloading…';

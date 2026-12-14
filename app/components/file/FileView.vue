@@ -325,6 +325,7 @@ function getContextMenuItems(row: unknown) {
 
         <DataTableLazy
           v-else-if="viewMode === 'list'"
+          :bordered="false"
           header-name="Files"
           :data="transformedFiles"
           :columns="fileColumns"

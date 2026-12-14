@@ -34,11 +34,11 @@ export const EXECUTION_STATUS_COLOR_MAP: Record<string, BadgeColor> = {
 };
 
 export const EXECUTION_STATUS_DOT_CLASS_MAP: Record<string, string> = {
-  pending: 'bg-gray-400',
-  running: 'bg-blue-500 animate-pulse',
-  completed: 'bg-green-500',
-  failed: 'bg-red-500',
-  cancelled: 'bg-yellow-500',
+  pending: 'bg-[var(--text-quaternary)]',
+  running: 'bg-[var(--status-info-base)] animate-pulse',
+  completed: 'bg-[var(--status-success-base)]',
+  failed: 'bg-[var(--status-danger-base)]',
+  cancelled: 'bg-[var(--status-warning-base)]',
 };
 
 export const TRIGGER_TYPE_COLOR_MAP: Record<string, BadgeColor> = {
@@ -60,7 +60,7 @@ export function getExecutionStatusColor(status: string): BadgeColor {
 }
 
 export function getExecutionStatusDotClass(status: string): string {
-  return EXECUTION_STATUS_DOT_CLASS_MAP[status] || 'bg-gray-400';
+  return EXECUTION_STATUS_DOT_CLASS_MAP[status] || 'bg-[var(--text-quaternary)]';
 }
 
 export function getTriggerColor(triggerType: string): BadgeColor {
@@ -76,15 +76,15 @@ export function getStepTimelineIcon(s: { status: string; type: string }): string
 }
 
 export function getStepTimelineIconColor(s: { status: string }): string {
-  if (s.status === 'completed') return 'text-green-500';
-  if (s.status === 'failed') return 'text-red-500';
+  if (s.status === 'completed') return 'text-[var(--status-success-base)]';
+  if (s.status === 'failed') return 'text-[var(--status-danger-base)]';
   if (s.status === 'skipped') return 'eapp-text-quaternary';
   return 'eapp-text-tertiary';
 }
 
 export function getStepTimelineClass(s: { status: string }): string {
   if (s.status === 'completed') return 'eapp-surface-muted border-[var(--border-default)]';
-  if (s.status === 'failed') return 'bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800';
+  if (s.status === 'failed') return 'bg-[var(--state-danger-soft-bg)] border-[var(--state-danger-outline-border)]';
   if (s.status === 'skipped') return 'eapp-surface-muted border-[var(--border-default)] opacity-60';
   return 'eapp-surface-muted border-[var(--border-default)]';
 }

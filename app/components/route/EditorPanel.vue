@@ -589,7 +589,6 @@ const {
     sort: ['priority'],
   })),
   errorContext: 'Fetch Route Guards',
-  immediate: false,
 })
 
 const {
@@ -603,7 +602,6 @@ const {
     sort: ['priority'],
   })),
   errorContext: 'Fetch Global Guards',
-  immediate: false,
 })
 
 const routeGuards = computed(() => routeGuardsData.value?.data || [])
@@ -853,15 +851,15 @@ watch(showEditHookDrawer, (isOpen) => {
     <CommonFormCard v-if="showMainTableCard && mainTableInfo" :bordered="false">
       <template #header>
         <div class="flex items-center gap-2">
-          <UIcon name="lucide:database" class="w-5 h-5 text-primary-600 dark:text-primary-400" />
+          <UIcon name="lucide:database" class="w-5 h-5 text-[var(--md-primary)]" />
           <h3 class="text-lg font-semibold text-[var(--text-primary)]">Main Table</h3>
         </div>
       </template>
       <div class="eapp-bordered-region p-4">
         <div class="flex flex-col md:flex-row md:items-center gap-3">
           <div class="flex items-center gap-3 min-w-0 flex-1">
-            <div class="w-12 h-12 shrink-0 rounded-lg bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center">
-              <UIcon name="lucide:table" class="w-6 h-6 text-primary-600 dark:text-primary-400" />
+            <div class="w-12 h-12 shrink-0 rounded-lg bg-[var(--state-primary-soft-bg)] text-[var(--state-primary-soft-text)] flex items-center justify-center">
+              <UIcon name="lucide:table" class="w-6 h-6" />
             </div>
             <div class="min-w-0">
               <p class="text-sm text-[var(--text-tertiary)] mb-1">This route is the main route for table:</p>
@@ -971,7 +969,7 @@ watch(showEditHookDrawer, (isOpen) => {
                 <UButton v-if="methodConfigDraft.requestBodyType === 'multipart'" type="button" label="Add field" icon="lucide:plus" color="neutral" size="sm" variant="outline" :disabled="methodConfigReadonly" @click.stop.prevent="addMethodFileField" />
               </div>
               <p v-if="!methodConfigDraft.fileFields.length" class="text-sm text-[var(--text-tertiary)]">The default <code>file</code> field accepts one upload.</p>
-              <CommonFormCard v-for="(field, index) in methodConfigDraft.fileFields" :key="field.id ?? `new-${index}`" size="sm">
+              <CommonFormCard v-for="(field, index) in methodConfigDraft.fileFields" :key="field.id ?? `new-${index}`">
                 <template #header>
                   <div class="flex items-center justify-between gap-3">
                     <h4 class="text-sm font-medium">{{ field.name || `Field ${index + 1}` }}</h4>

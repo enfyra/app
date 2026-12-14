@@ -9,6 +9,30 @@ interface BreadcrumbItem {
 
 const { isDesktop } = useScreen();
 const route = useRoute();
+const router = useRouter();
+const { findBestMenuMatch } = useMenuRegistry();
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OBJECT_ID_REGEX = /^[0-9a-f]{24}$/i;
+
+function formatSegmentLabel(segment: string): string {
+  if (UUID_REGEX.test(segment) || OBJECT_ID_REGEX.test(segment)) {
+    return `${segment.slice(0, 8)}…`;
+  }
+  return humanizeIdentifier(segment);
+}
+
+function isResolvableCrumbPath(candidatePath: string): boolean {
+  const menuMatch = findBestMenuMatch(candidatePath);
+  if (menuMatch?.isExact) return true;
+  const resolved = router.resolve(candidatePath);
+  return (
+    resolved.matched.length > 0 &&
+    !resolved.matched.every(
+      (record) => record.path.includes(':path(') || record.name === 'sidebar-path',
+    )
+  );
+}
 
 const trail = ref<HTMLElement | null>(null);
 
@@ -17,9 +41,11 @@ const items = computed<BreadcrumbItem[]>(() => {
 
   const segments = parts.map((part, index) => {
     const isLast = index === parts.length - 1;
+    const decoded = decodeURIComponent(part);
+    const candidatePath = "/" + parts.slice(0, index + 1).join("/");
     return {
-      label: humanizeIdentifier(decodeURIComponent(part)),
-      ...(isLast ? {} : { to: "/" + parts.slice(0, index + 1).join("/") }),
+      label: formatSegmentLabel(decoded),
+      ...(!isLast && isResolvableCrumbPath(candidatePath) ? { to: candidatePath } : {}),
     };
   });
 

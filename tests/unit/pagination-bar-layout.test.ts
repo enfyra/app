@@ -130,13 +130,13 @@ describe('pagination layout', () => {
 
     const miniRule = css.match(/\.eapp-pagination-mini \{[^}]*\}/)?.[0]
     expect(miniRule, 'mini pagination rule should exist').toBeDefined()
-    expect(miniRule).toContain('width: 84%')
+    expect(miniRule).toContain('width: fit-content')
     expect(pagination).toContain('rounded-[var(--radius-panel)]')
     expect(miniRule).toContain('border: 1px solid var(--card-border)')
     expect(miniRule).toContain('box-shadow: var(--card-shadow-hover)')
     expect(miniRule).toContain('bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px))')
     expect(css).toContain('bottom: calc(var(--shell-inset) + 0.75rem)')
-    expect(css).toContain('width: min(calc(var(--pagination-workspace-width, 100vw) * 0.5), 32rem)')
+    expect(css).toContain('max-width: min(calc(var(--pagination-workspace-width, 100vw) * 0.5), 32rem)')
     expect(css).toContain('left: var(--pagination-workspace-center, 50%)')
 
     // Over moving content a blur would re-run every frame.
@@ -220,9 +220,11 @@ describe('pagination layout', () => {
     // a second selected page. Hover feedback is pointer-only.
     expect(css.split(selector)).toHaveLength(2)
 
-    const mediaOpen = '@media (hover: hover) and (pointer: fine) {'
-    const mediaStart = css.indexOf(mediaOpen)
+    const selectorIndex = css.indexOf(selector)
+    const mediaOpen = '@media (hover: hover) and (pointer: fine) and (min-width: 1024px) {'
+    const mediaStart = css.lastIndexOf(mediaOpen, selectorIndex)
     const mediaEnd = css.indexOf('\n}', mediaStart)
+    expect(selectorIndex, 'hover selector should exist').toBeGreaterThan(-1)
     expect(mediaStart, 'fine-pointer media query should exist').toBeGreaterThan(-1)
     expect(mediaEnd, 'fine-pointer media query should close').toBeGreaterThan(mediaStart)
     expect(css.slice(mediaStart, mediaEnd)).toContain(selector)

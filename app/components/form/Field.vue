@@ -245,8 +245,9 @@ const nonBooleanOuterClass = computed(() => {
         v-if="displayDescription"
         class="text-xs"
         :style="{ color: 'var(--text-tertiary)' }"
-        v-html="displayDescription"
-      />
+      >
+        {{ displayDescription }}
+      </p>
     </div>
 
   </div>
@@ -360,11 +361,12 @@ const nonBooleanOuterClass = computed(() => {
       {{ uniqueCheckMessage }}
     </p>
     <p
-      v-else-if="!effectiveErrors?.[keyName] && column?.description"
+      v-else-if="!effectiveErrors?.[keyName] && displayDescription"
       class="text-xs"
       :style="{ color: 'var(--text-tertiary)' }"
-      v-html="displayDescription"
-    />
+    >
+      {{ displayDescription }}
+    </p>
   </div>
   </PermissionGate>
 </template>

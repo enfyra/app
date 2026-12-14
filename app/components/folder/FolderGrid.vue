@@ -17,6 +17,7 @@
           @folder-click="$emit('folder-click', $event)"
           @toggle-selection="$emit('toggle-selection', $event)"
           @refresh-folders="$emit('refresh-folders')"
+          @copy-folder-url="copyFolderUrl"
           @delete-folder="deleteFolder"
         />
       </div>
@@ -86,8 +87,25 @@ const emit = defineEmits<{
   "refresh-folders": [];
 }>();
 
+const { getId } = useDatabase();
+const notify = useNotify();
+
 function deleteFolder(folder: any) {
   const { deleteFolder: deleteFolderFromManager } = useFileManager();
   deleteFolderFromManager(folder, () => emit("refresh-folders"));
+}
+
+async function copyFolderUrl(folder: any) {
+  const id = getId(folder) ?? folder?.id;
+  if (!id) {
+    notify.error("Error", "Could not resolve folder URL");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${window.location.origin}/storage/management/folder/${id}`);
+    notify.success("Success", "Folder URL copied to clipboard");
+  } catch {
+    notify.error("Error", "Could not copy folder URL");
+  }
 }
 </script>

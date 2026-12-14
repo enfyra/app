@@ -23,7 +23,7 @@ const props = withDefaults(
   {
     direction: 'right',
     handle: false,
-    handleOnly: false,
+    handleOnly: true,
     fullWidth: false,
     showClose: true,
     nested: false,
@@ -43,7 +43,7 @@ const slots = useSlots();
 const hasHeader = computed(() => !!slots.header);
 const hasManagedFooter = computed(() => Boolean(props.cancelAction || props.primaryAction || props.dangerAction || props.leadingActions.length || props.footerHint));
 const hasFooter = computed(() => !!slots.footer || hasManagedFooter.value);
-const hasContent = computed(() => hasHeader.value || !!slots.body || hasFooter.value);
+const hasContent = computed(() => hasHeader.value || !!slots.body || !!slots.default || hasFooter.value);
 
 const isOpen = computed({
   get: () => props.modelValue,
@@ -62,13 +62,18 @@ function close() {
   isOpen.value = false;
 }
 
-function runAction(action: DialogFooterAction | false | undefined, fallbackClose = false) {
-  if (!action) return;
+async function runAction(action: DialogFooterAction | false | undefined, fallbackClose = false) {
+  if (!action) return undefined;
   if (action.onClick) {
-    return action.onClick();
+    const result = await action.onClick();
+    if (action.closeOnClick === true && result !== false) {
+      close();
+    }
+    return result;
   } else if (action.closeOnClick === true || fallbackClose) {
     close();
   }
+  return undefined;
 }
 
 function actionColor(action: DialogFooterAction, fallback: 'primary' | 'secondary' | 'warning' | 'error' | 'neutral') {
@@ -97,14 +102,14 @@ function actionButtonProps(action: DialogFooterAction) {
     v-if="hasContent"
     v-model:open="isOpen"
     :handle="props.handle"
-    :handle-only="true"
+    :handle-only="props.handleOnly"
     :direction="props.direction"
     v-bind="props.title === undefined ? {} : { title: props.title }"
     :inset="true"
     :nested="props.nested"
     :ui="{
       container: props.direction === 'bottom' ? '!h-auto max-h-[85dvh] !gap-0 !p-3 !pb-[max(0.75rem,env(safe-area-inset-bottom))]' : 'h-full min-h-0 p-3 md:p-4',
-      content: `overflow-hidden bg-[var(--surface-default)] ${props.direction === 'bottom' ? '' : props.fullWidth ? 'w-[calc(100%-2*var(--shell-overlay-inset))]' : '!w-[36rem]'}`,
+      content: ['overflow-hidden bg-[var(--surface-default)]', props.direction === 'bottom' ? '' : props.fullWidth ? 'w-[calc(100%-2*var(--shell-overlay-inset))]' : props.class ? '' : '!w-[36rem]', props.class || ''].filter(Boolean).join(' '),
       header: `${props.direction === 'bottom' ? '!pt-0 !pb-3' : 'pt-0 pb-2'} flex items-center justify-between flex-shrink-0`,
       body: `flex-1 overflow-y-auto min-h-0 custom-scrollbar ${props.direction === 'bottom' ? '!p-0' : ''}`,
       footer: 'mb-2 md:mb-4',
@@ -132,15 +137,16 @@ function actionButtonProps(action: DialogFooterAction) {
 
     <template #body>
       <div @click.stop>
-        <slot name="body" />
+        <slot v-if="$slots.body" name="body" />
+        <slot v-else />
       </div>
     </template>
 
     <template v-if="hasFooter" #footer>
-      <div v-if="hasFooter" @click.stop>
+      <div v-if="hasFooter" class="w-full" @click.stop>
         <slot name="footer" />
-        <div v-if="!slots.footer && hasManagedFooter" class="flex w-full items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
+        <div v-if="!slots.footer && hasManagedFooter" class="flex w-full flex-wrap items-center justify-between gap-2 sm:gap-3">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
             <div v-if="props.footerHint" class="hidden text-sm text-[var(--text-tertiary)] md:block">
               {{ props.footerHint }}
             </div>
@@ -166,7 +172,7 @@ function actionButtonProps(action: DialogFooterAction) {
               @click="runAction(props.dangerAction)"
             />
           </div>
-          <div class="flex items-center justify-end gap-3">
+          <div class="ml-auto flex flex-wrap items-center justify-end gap-2 sm:gap-3">
             <UButton
               v-if="props.cancelAction"
               :label="props.cancelAction.label"

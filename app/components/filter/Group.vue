@@ -331,7 +331,7 @@ const nestedGroupClass = computed(() => [
         <div
           :class="[
             'relative min-w-0',
-            isDragging() ? 'transition-none' : 'transition-colors transition-border-color duration-[var(--duration-fast)]',
+            isDragging() ? 'transition-none' : 'transition-colors duration-[var(--duration-fast)]',
             getDropClass(index),
             isItemDragging(index) ? 'opacity-50 scale-[0.98]' : '',
           ]"
@@ -397,6 +397,7 @@ const nestedGroupClass = computed(() => [
                   :root-table-name="rootTableName || tableName"
                   :readonly="!!readonly"
                   :depth="depth + 1"
+                  v-bind="!item.relationContext && allowedFields !== undefined ? { allowedFields } : {}"
                   @update:group="(g) => onNestedGroupUpdate(g, index)"
                   @remove="() => removeItem(index)"
                 />
@@ -422,10 +423,10 @@ const nestedGroupClass = computed(() => [
         v-if="!readonly && isDragging()"
         ref="endZoneEl"
         :class="[
-          'h-10 rounded-lg border-2 border-dashed transition-colors transition-border-color duration-[var(--duration-fast)]',
+          'h-10 rounded-lg border-2 border-dashed transition-colors duration-[var(--duration-fast)]',
           'mt-2 mb-2',
           isGroupEndZoneActive()
-            ? 'border-primary-400 bg-primary-50 dark:bg-primary-950/30'
+            ? 'border-[var(--md-primary)] bg-[var(--state-primary-soft-bg)]'
             : 'border-[var(--border-strong)]'
         ]"
         @dragover="onEndZoneDragOver"

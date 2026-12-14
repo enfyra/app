@@ -36,7 +36,6 @@ const {
   execute: fetchSingleRecord,
 } = useApi<FormApiListResponse<Record<string, unknown>>>(() => getRouteForTableName(tableName.value), {
   query: computed(() => ({ limit: 1, fields: getColumnFields() })),
-  immediate: false,
   errorContext: "Fetch Single Record",
 });
 
@@ -384,10 +383,11 @@ registerHeaderActions([
         @update:selected-rows="handleSelectionChange"
         @row-click="(row: Record<string, any>) => navigateTo(`/data/${tableName}/${getId(row)}`)"
       >
-        <template v-if="selectedRows.length && canDeleteSelection" #toolbar-actions>
+        <template v-if="selectedRows.length && canDeleteSelection" #toolbar-actions="{ tableApi }">
           <DataTableBulkActions
             :count="selectedRows.length"
             :on-delete="() => handleBulkDelete(selectedRows)"
+            :on-clear="() => { tableApi?.resetRowSelection(); handleSelectionChange([]); }"
           />
         </template>
         <template v-if="selectedRows.length" #pagination-summary>

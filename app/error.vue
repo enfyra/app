@@ -1,29 +1,33 @@
 <template>
   <div
-      class="relative flex flex-col items-center justify-center min-h-[calc(100vh-var(--header-height,64px)-var(--subheader-height,0px))] p-6 overflow-hidden"
+      class="relative flex min-h-[100dvh] flex-col items-center justify-center overflow-hidden p-6"
       role="main"
       aria-labelledby="error-title"
     >
-      <div class="relative mx-auto w-full max-w-[472px] text-center overflow-hidden">
+      <div class="relative mx-auto w-full max-w-[472px] overflow-hidden text-center">
+        <div class="mb-6 flex justify-center">
+          <div
+            :class="[
+              'flex size-20 items-center justify-center rounded-2xl border',
+              error.statusCode === 404
+                ? 'border-[var(--border-default)] bg-[var(--surface-muted)] text-[var(--text-tertiary)]'
+                : 'border-[var(--state-danger-outline-border)] bg-[var(--state-danger-soft-bg)] text-[var(--status-danger-base)]',
+            ]"
+          >
+            <UIcon
+              :name="error.statusCode === 403 ? 'lucide:shield-x' : error.statusCode === 404 ? 'lucide:file-question' : 'lucide:alert-circle'"
+              class="size-10"
+            />
+          </div>
+        </div>
+
         <h1
           id="error-title"
-          class="mb-8 font-bold text-[var(--text-primary)] text-title-md xl:text-title-2xl"
+          class="mb-3 text-5xl font-bold tracking-tight text-[var(--text-primary)] sm:text-6xl"
           aria-live="assertive"
         >
           {{ error.statusCode || "500" }}
         </h1>
-
-        <div class="flex justify-center mb-6">
-          <div v-if="error.statusCode === 403" class="w-32 h-32 flex items-center justify-center">
-            <UIcon name="lucide:shield-x" class="w-full h-full text-error-500" />
-          </div>
-          <div v-else-if="error.statusCode === 404" class="w-64 h-64 flex items-center justify-center">
-            <UIcon name="lucide:file-question" class="w-full h-full text-[var(--text-quaternary)]" />
-          </div>
-          <div v-else class="w-32 h-32 flex items-center justify-center">
-            <UIcon name="lucide:alert-circle" class="w-full h-full text-error-500" />
-          </div>
-        </div>
 
         <h2 class="text-xl font-semibold text-[var(--text-primary)] mb-2 [overflow-wrap:anywhere]">
           {{ error.statusMessage || "Server Error" }}

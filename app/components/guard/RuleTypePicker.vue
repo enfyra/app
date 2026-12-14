@@ -4,7 +4,7 @@
       v-for="option in filteredOptions"
       :key="option.value"
       :class="[
-        'relative rounded-xl border p-3 cursor-pointer transition-colors transition-border-color',
+        'relative rounded-xl border p-3 cursor-pointer transition-colors',
         modelValue === option.value
           ? option.activeClass
           : 'border-transparent surface-muted hover:border-[var(--border-default)]',
@@ -29,7 +29,7 @@
             :name="option.icon"
             :class="[
               'w-4.5 h-4.5',
-              modelValue === option.value ? 'text-white' : option.iconColor,
+              modelValue === option.value ? 'text-current' : option.iconColor,
             ]"
           />
         </div>
@@ -76,7 +76,7 @@ const allOptions = [
     label: 'Rate Limit by IP',
     icon: 'lucide:gauge',
     iconColor: 'eapp-status-warning-text',
-    iconBg: 'bg-[var(--status-warning-base)]',
+    iconBg: 'bg-[var(--action-warning-bg)] text-[var(--action-warning-text)]',
     activeClass: 'eapp-status-warning-soft',
     checkColor: 'eapp-status-warning-text',
     description: 'Limit requests per IP address. Best for preventing abuse from a single source.',
@@ -88,7 +88,7 @@ const allOptions = [
     label: 'Rate Limit by User',
     icon: 'lucide:user-check',
     iconColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
     description: 'Limit requests per authenticated user. Requires Post-Auth position.',
@@ -100,7 +100,7 @@ const allOptions = [
     label: 'Rate Limit by Route',
     icon: 'lucide:route',
     iconColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
     description: 'Limit total requests to this route regardless of source. Protects against traffic spikes.',
@@ -112,7 +112,7 @@ const allOptions = [
     label: 'Rate Limit by Operation',
     icon: 'lucide:braces',
     iconColor: 'eapp-primary-text',
-    iconBg: 'eapp-primary-solid',
+    iconBg: 'bg-[var(--action-primary-bg)] text-[var(--action-primary-text)]',
     activeClass: 'eapp-primary-soft',
     checkColor: 'eapp-primary-text',
     description: 'Limit GraphQL requests per (table, operation) pair. GraphQL guards only.',
@@ -124,7 +124,7 @@ const allOptions = [
     label: 'IP Whitelist',
     icon: 'lucide:shield-check',
     iconColor: 'eapp-status-success-text',
-    iconBg: 'bg-[var(--status-success-base)]',
+    iconBg: 'bg-[var(--action-success-bg)] text-[var(--action-success-text)]',
     activeClass: 'eapp-status-success-soft',
     checkColor: 'eapp-status-success-text',
     description: 'Only allow requests from specific IPs or CIDR ranges. All other IPs are blocked.',
@@ -136,7 +136,7 @@ const allOptions = [
     label: 'IP Blacklist',
     icon: 'lucide:shield-x',
     iconColor: 'eapp-status-danger-text',
-    iconBg: 'bg-[var(--status-danger-base)]',
+    iconBg: 'bg-[var(--action-danger-bg)] text-[var(--action-danger-text)]',
     activeClass: 'eapp-status-danger-soft',
     checkColor: 'eapp-status-danger-text',
     description: 'Block requests from specific IPs or CIDR ranges. All other IPs are allowed.',

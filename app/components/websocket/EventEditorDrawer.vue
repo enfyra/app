@@ -64,7 +64,6 @@ const {
     };
   }),
   errorContext: 'Fetch Event',
-  immediate: false,
 });
 
 const {

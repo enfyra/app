@@ -16,7 +16,6 @@ export interface ResourceListAction {
   onClick?: (event?: Event) => void;
   loading?: boolean;
   disabled?: boolean;
-  block?: boolean;
 }
 
 export interface ResourceListHeaderAction {

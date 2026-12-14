@@ -560,7 +560,7 @@ function getMobileRelationActions(rel: any, index: number) {
           <UIcon name="lucide:git-branch" :class="(isMobile || isTablet) ? 'text-xs text-current' : 'text-sm text-current'" />
         </div>
         <div class="min-w-0 flex-1">
-          <h2 :class="(isMobile || isTablet) ? 'text-base font-semibold text-foreground truncate' : 'text-xl font-semibold text-foreground'">
+          <h2 :class="(isMobile || isTablet) ? 'text-base font-semibold text-[var(--text-primary)] truncate' : 'text-xl font-semibold text-[var(--text-primary)]'">
             {{ isNew ? "Add Relation" : "Edit Relation" }}
           </h2>
           <p :class="(isMobile || isTablet) ? 'text-xs text-muted-foreground truncate' : 'text-sm text-muted-foreground'">
@@ -579,7 +579,7 @@ function getMobileRelationActions(rel: any, index: number) {
           <div class="space-y-5">
             <div :class="(isMobile || isTablet) ? 'flex items-center gap-1.5 mb-3' : 'flex items-center gap-2 mb-4'">
               <UIcon name="lucide:git-branch" class="text-info" :size="(isMobile || isTablet) ? '16' : '18'" />
-              <h3 :class="(isMobile || isTablet) ? 'text-sm font-semibold text-foreground' : 'text-lg font-semibold text-foreground'">
+              <h3 :class="(isMobile || isTablet) ? 'text-sm font-semibold text-[var(--text-primary)]' : 'text-lg font-semibold text-[var(--text-primary)]'">
                 Relation Properties
               </h3>
             </div>

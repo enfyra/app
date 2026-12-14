@@ -254,8 +254,8 @@ function timeOptionClass(selected: boolean): string {
   return [
     "h-9 rounded-md border text-sm font-medium tabular-nums transition-colors",
     selected
-      ? "border-[var(--md-primary)] bg-[var(--md-primary)] text-white shadow-sm"
-      : "eapp-surface-flat eapp-text-primary border-[var(--border-default)] hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:hover:border-primary-700 dark:hover:bg-primary-950/30 dark:hover:text-primary-200",
+      ? "border-[var(--action-primary-bg)] bg-[var(--action-primary-bg)] text-[var(--action-primary-text)] shadow-sm"
+      : "eapp-surface-flat eapp-text-primary border-[var(--border-default)] hover:border-[var(--state-primary-outline-border)] hover:bg-[var(--state-primary-soft-bg)] hover:text-[var(--state-primary-soft-text)]",
   ].join(" ");
 }
 

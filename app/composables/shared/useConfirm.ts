@@ -1,18 +1,36 @@
-const isVisible = ref(false);
+import type { ConfirmOptions } from '~/types/ui';
 
-const defaultOptions = {
+type ConfirmStateOptions = Required<Pick<ConfirmOptions, 'title' | 'content' | 'confirmText' | 'cancelText'>> &
+  Omit<ConfirmOptions, 'title' | 'content' | 'confirmText' | 'cancelText'>;
+
+const defaultOptions: ConfirmStateOptions = {
   title: "Confirm",
   content: "",
   confirmText: "Confirm",
   cancelText: "Cancel",
 };
 
-const options = ref({ ...defaultOptions });
-
-let resolver: (value: boolean) => void;
+const confirmResolvers = new WeakMap<object, (value: boolean) => void>();
 
 export function useConfirm() {
-  const confirm = (opts: Partial<typeof defaultOptions>): Promise<boolean> => {
+  const nuxtApp = useNuxtApp();
+  const isVisible = useState<boolean>("confirm:visible", () => false);
+  const options = useState<ConfirmStateOptions>("confirm:options", () => ({ ...defaultOptions }));
+
+  const finish = (value: boolean) => {
+    const resolve = confirmResolvers.get(nuxtApp);
+    confirmResolvers.delete(nuxtApp);
+    isVisible.value = false;
+    resolve?.(value);
+  };
+
+  const confirm = (opts: ConfirmOptions): Promise<boolean> => {
+    const previousResolve = confirmResolvers.get(nuxtApp);
+    if (previousResolve) {
+      confirmResolvers.delete(nuxtApp);
+      previousResolve(false);
+    }
+
     options.value = {
       ...defaultOptions,
       ...opts,
@@ -20,18 +38,16 @@ export function useConfirm() {
     isVisible.value = true;
 
     return new Promise((resolve) => {
-      resolver = resolve;
+      confirmResolvers.set(nuxtApp, resolve);
     });
   };
 
   const onConfirm = () => {
-    isVisible.value = false;
-    resolver(true);
+    finish(true);
   };
 
   const onCancel = () => {
-    isVisible.value = false;
-    resolver(false);
+    finish(false);
   };
 
   return {

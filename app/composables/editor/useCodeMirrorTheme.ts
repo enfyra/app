@@ -356,27 +356,27 @@ export function useCodeMirrorTheme(_height?: string | Ref<string>, codeMirrorMod
     const m = modules.value
     if (!m?.HighlightStyle || !m?.syntaxHighlighting || !m?.tags) return null
     
-    if (isDark.value) {
+    if (!isDark.value) {
       const t = m.tags
       const styleRules: any[] = []
-      
+
       if (t.keyword && t.keyword.id !== undefined) styleRules.push({ tag: t.keyword, color: "#0000ff" })
-      if (t.operator && t.operator.id !== undefined) styleRules.push({ tag: t.operator, color: "#e4e4e7" })
-      if (t.bracket && t.bracket.id !== undefined) styleRules.push({ tag: t.bracket, color: "#e4e4e7" })
+      if (t.operator && t.operator.id !== undefined) styleRules.push({ tag: t.operator, color: "#383a42" })
+      if (t.bracket && t.bracket.id !== undefined) styleRules.push({ tag: t.bracket, color: "#383a42" })
       if (t.tagName && t.tagName.id !== undefined) styleRules.push({ tag: t.tagName, color: "#800000" })
-      if (t.string && t.string.id !== undefined) styleRules.push({ tag: t.string, color: "#008000" })
+      if (t.string && t.string.id !== undefined) styleRules.push({ tag: t.string, color: "#a31515" })
       if (t.number && t.number.id !== undefined) styleRules.push({ tag: t.number, color: "#098658" })
       if (t.variableName && t.variableName.id !== undefined) styleRules.push({ tag: t.variableName, color: "#001080" })
       if (t.propertyName && t.propertyName.id !== undefined) styleRules.push({ tag: t.propertyName, color: "#001080" })
       if (t.function && t.function.id !== undefined) styleRules.push({ tag: t.function, color: "#795e26" })
       if (t.comment && t.comment.id !== undefined) styleRules.push({ tag: t.comment, color: "#008000" })
-      if (t.meta && t.meta.id !== undefined) styleRules.push({ tag: t.meta, color: "#e4e4e7" })
+      if (t.meta && t.meta.id !== undefined) styleRules.push({ tag: t.meta, color: "#383a42" })
       if (t.typeName && t.typeName.id !== undefined) styleRules.push({ tag: t.typeName, color: "#267f99" })
       if (t.className && t.className.id !== undefined) styleRules.push({ tag: t.className, color: "#267f99" })
       if (t.constant && t.constant.id !== undefined) styleRules.push({ tag: t.constant, color: "#811f3f" })
-      
+
       if (styleRules.length === 0) return null
-      
+
       try {
         const lightStyle = m.HighlightStyle.define(styleRules)
         return m.syntaxHighlighting(lightStyle)
@@ -390,7 +390,13 @@ export function useCodeMirrorTheme(_height?: string | Ref<string>, codeMirrorMod
 
   const themeExtensions = computed(() => {
     if (!customTheme.value) return []
+    const m = modules.value
     const exts = [customTheme.value]
+    if (customHighlightStyle.value) {
+      exts.push(customHighlightStyle.value)
+    } else if (m?.syntaxHighlighting && m?.defaultHighlightStyle) {
+      exts.push(m.syntaxHighlighting(m.defaultHighlightStyle))
+    }
     if (vscodeTheme.value) {
       exts.unshift(vscodeTheme.value)
     }

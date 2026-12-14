@@ -25,7 +25,7 @@ let active = true;
 let generation = 0;
 const canUpdate = computed(() => checkPermissionCondition({ and: [{ route: '/enfyra_helper', methods: ['PATCH'] }] }));
 const canDelete = computed(() => checkPermissionCondition({ and: [{ route: '/enfyra_helper', methods: ['DELETE'] }] }));
-const { executeWithResult: fetchHelpers, cancel } = useApi<SharedHelperListResponse>('/enfyra_helper', { immediate: false, errorContext: 'Load Helpers' });
+const { executeWithResult: fetchHelpers, cancel } = useApi<SharedHelperListResponse>('/enfyra_helper', { errorContext: 'Load Helpers' });
 const { executeWithResult: updateHelper } = useApi('/enfyra_helper', { method: 'patch', errorContext: 'Update Helper' });
 const { executeWithResult: removeHelper } = useApi('/enfyra_helper', { method: 'delete', errorContext: 'Delete Helper' });
 const columns: ColumnDef<Record<string, any>>[] = [

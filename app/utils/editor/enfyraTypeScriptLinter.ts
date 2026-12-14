@@ -1933,7 +1933,7 @@ declare function useMenuNotificationRegistry(...args: any[]): any;
 declare function useMenuApi(...args: any[]): any;
 declare function useConfirm(...args: any[]): any;
 declare function useAuth(...args: any[]): any;
-declare function useMounted(...args: any[]): VueRef<boolean>;
+declare function useMounted(): { isMounted: Readonly<VueRef<boolean>> };
 declare function useDatabase(...args: any[]): any;
 declare function useRoutes(...args: any[]): any;
 declare function useHighlight(...args: any[]): any;
@@ -2781,12 +2781,11 @@ function extractVueScriptBlocks(source: string): VueScriptBlock[] {
 
 async function lintVueScriptBlock(block: VueScriptBlock, index: number): Promise<Diagnostic[]> {
   const ts = await loadTypeScript();
-  const transformed = transformEnfyraCode(block.content);
   const fileName = `extension-script-${index}.${block.language === 'typescript' ? 'ts' : 'js'}`;
   const suffix = block.setup ? '\nexport {}' : '';
-  const virtualSource = `${transformed.code}${suffix}`;
+  const virtualSource = `${block.content}${suffix}`;
   const virtualMap = [
-    ...transformed.sourceMap,
+    ...Array.from({ length: block.content.length }, (_, i) => i),
     ...Array.from({ length: suffix.length }, () => -1),
   ];
 

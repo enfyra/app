@@ -77,6 +77,10 @@ function applySavedFilter(filter: any) {
 }
 
 const hasActiveConditions = computed(() => activeFilterCount.value > 0);
+const originalActiveCount = computed(() => countActiveFilters(originalFilter.value));
+const isDirty = computed(() => JSON.stringify(localFilter.value) !== JSON.stringify(originalFilter.value));
+const canClear = computed(() => activeFilterCount.value > 0 || originalActiveCount.value > 0);
+const canApply = computed(() => activeFilterCount.value > 0 || isDirty.value);
 
 const { isMobile, isTablet } = useScreen();
 </script>
@@ -89,19 +93,19 @@ const { isMobile, isTablet } = useScreen();
     direction="right"
     :nested="props.nested === true"
     :class="(isMobile || isTablet) ? 'w-full max-w-full' : 'min-w-2xl max-w-2xl'"
-    :footer-hint="hasActiveConditions ? 'Ready to apply filters' : 'Add conditions above to filter results'"
+    :footer-hint="hasActiveConditions ? 'Ready to apply filters' : isDirty ? 'Ready to clear active filters' : 'Add conditions above to filter results'"
     :leading-actions="[{
       label: 'Clear All',
       icon: 'i-lucide-x',
       tone: 'neutral',
       variant: 'soft',
-      disabled: !hasActiveConditions,
+      disabled: !canClear,
       onClick: handleClear,
     }]"
     :primary-action="{
       label: 'Apply Filters',
       icon: 'i-lucide-check',
-      disabled: !hasActiveConditions,
+      disabled: !canApply,
       onClick: handleApply,
     }"
   >

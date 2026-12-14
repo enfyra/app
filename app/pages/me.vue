@@ -228,7 +228,7 @@ onMounted(() => {
       icon="lucide:user-x"
       size="sm"
     />
-    <CommonPanel v-else v-model="activeTab" :sections="profileSections">
+    <CommonPanel v-else v-model="activeTab" :sections="profileSections" :body-class="activeTab === 'api-tokens' ? '!p-0' : ''">
       <template #profile>
         <CommonFormCard :bordered="false">
           <UForm :state="form" @submit="saveProfile">
