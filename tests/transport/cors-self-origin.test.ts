@@ -1,6 +1,7 @@
+import { createHmac } from 'node:crypto';
 import { createServer, request, type Server } from 'node:http';
 import { createApp, defineEventHandler, toNodeListener } from 'h3';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import corsMiddleware, { clearCorsCache } from '../../server/middleware/cors';
 import { proxyToAPI } from '../../app/utils/enfyra/server/proxy';
 import { createCorsOriginProxyHandler } from '../../server/utils/cors-origin-proxy';
@@ -33,7 +34,16 @@ async function postWithHost(url: string, origin: string) {
   });
 }
 
+const TEST_SECRET = 'test-client-context-secret-0123456789';
+const previousSecret = process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+
+beforeEach(() => {
+  process.env.ENFYRA_CLIENT_CONTEXT_SECRET = TEST_SECRET;
+});
+
 afterEach(async () => {
+  if (previousSecret === undefined) delete process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+  else process.env.ENFYRA_CLIENT_CONTEXT_SECRET = previousSecret;
   await clearCorsCache();
   await Promise.all(servers.splice(0).map(server => new Promise<void>(resolve => {
     server.closeAllConnections();
@@ -60,7 +70,9 @@ describe('eApp same-origin CORS recovery', () => {
         return;
       }
       expect(req.headers.origin).toBeUndefined();
-      const context = JSON.parse(Buffer.from(String(req.headers['x-enfyra-client-context']), 'base64url').toString());
+      const [payload, signature] = String(req.headers['x-enfyra-client-context']).split('.');
+      expect(signature).toBe(createHmac('sha256', TEST_SECRET).update('enfyra-client-context:v1:').update(payload!).digest('base64url'));
+      const context = JSON.parse(Buffer.from(payload!, 'base64url').toString());
       expect(context.headers.origin).toBe(appUrl);
       mutations.push(req.method!);
       origins = req.method === 'DELETE' ? [] : ['https://client.example.test'];

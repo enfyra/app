@@ -64,10 +64,13 @@ export async function proxyToAPI(event: H3Event, customPath?: string) {
   const rawPath = customPath || event.path.replace(/^\/api/, "");
   const targetUrl = buildApiProxyTarget(config.public.apiUrl, rawPath);
 
+  const forwardedHeaders = buildForwardedHeaders(event.node.req);
+  const clientContext = forwardedHeaders["x-enfyra-client-context"];
   const headers: Record<string, string> = {
     ...(event.context.proxyHeaders || {}),
-    ...buildForwardedHeaders(event.node.req),
+    ...forwardedHeaders,
   };
+  if (!clientContext) delete headers["x-enfyra-client-context"];
   const accept = getRequestHeader(event, "accept");
   if (accept) headers.accept = accept || "";
   const uploadId = getRequestHeader(event, "x-enfyra-upload-id");
@@ -104,6 +107,8 @@ export async function proxyToAPI(event: H3Event, customPath?: string) {
       fetch: (input, init) => {
         const upstreamHeaders = new Headers(init?.headers);
         if (isSameAppOrigin(event.node.req)) upstreamHeaders.delete('origin');
+        if (clientContext) upstreamHeaders.set('x-enfyra-client-context', clientContext);
+        else upstreamHeaders.delete('x-enfyra-client-context');
         return undiciFetch(String(input), {
           ...init,
           headers: upstreamHeaders,
