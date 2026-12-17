@@ -19,9 +19,10 @@ export function buildForwardedHeaders(req: IncomingMessage): Record<string, stri
     chain = typeof headers['x-real-ip'] === 'string' ? headers['x-real-ip'] : '';
   }
   const forwarded: Record<string, string> = {
-    'x-enfyra-client-context': encodeClientContext(req),
     'x-forwarded-for': chain ? `${chain.split(',').slice(-63).join(',')}, ${peer}` : peer,
   };
+  const clientContext = encodeClientContext(req);
+  if (clientContext) forwarded['x-enfyra-client-context'] = clientContext;
   for (const name of ['cf-connecting-ip', 'cf-connecting-ipv6', 'user-agent', 'origin', 'referer']) {
     if (name === 'origin' && isSameAppOrigin(req)) continue;
     if (typeof headers[name] === 'string') forwarded[name] = headers[name];

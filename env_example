@@ -1,2 +1,5 @@
 API_URL=http://localhost:1105/
 PORT=3000
+# Optional HMAC-SHA256 secret shared with Enfyra Server (ESV) to sign `x-enfyra-client-context`.
+# Set the exact same value on both eApp and ESV when split across public networks or a second Cloudflare hop.
+# ENFYRA_CLIENT_CONTEXT_SECRET=replace-with-random-hex-secret

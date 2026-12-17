@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { getAppRequestOrigin, isSameAppOrigin } from '../../app/utils/enfyra/server/requestOrigin';
@@ -47,12 +48,21 @@ describe('eApp request origin boundary', () => {
   });
 
   it('strips only same-origin forwarding while preserving original diagnostic provenance', () => {
-    const req = request({ host: 'admin.example.test', origin: 'https://admin.example.test', 'x-forwarded-proto': 'https' }, '127.0.0.1');
-    const headers = buildForwardedHeaders(req);
-    expect(headers.origin).toBeUndefined();
-    const context = JSON.parse(Buffer.from(headers['x-enfyra-client-context']!, 'base64url').toString());
-    expect(context.headers.origin).toBe('https://admin.example.test');
-    expect(context.headers.host).toBe('admin.example.test');
-    expect(context.peerIp).toBe('127.0.0.1');
+    const previousSecret = process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+    process.env.ENFYRA_CLIENT_CONTEXT_SECRET = 'test-client-context-secret-0123456789';
+    try {
+      const req = request({ host: 'admin.example.test', origin: 'https://admin.example.test', 'x-forwarded-proto': 'https' }, '127.0.0.1');
+      const headers = buildForwardedHeaders(req);
+      expect(headers.origin).toBeUndefined();
+      const [payload, signature] = String(headers['x-enfyra-client-context']).split('.');
+      expect(signature).toBe(createHmac('sha256', process.env.ENFYRA_CLIENT_CONTEXT_SECRET).update('enfyra-client-context:v1:').update(payload!).digest('base64url'));
+      const context = JSON.parse(Buffer.from(payload!, 'base64url').toString());
+      expect(context.headers.origin).toBe('https://admin.example.test');
+      expect(context.headers.host).toBe('admin.example.test');
+      expect(context.peerIp).toBe('127.0.0.1');
+    } finally {
+      if (previousSecret === undefined) delete process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+      else process.env.ENFYRA_CLIENT_CONTEXT_SECRET = previousSecret;
+    }
   });
 });

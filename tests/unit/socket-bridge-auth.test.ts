@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Decoder, PacketType } from "socket.io-parser";
 import {
   classifyUpstreamSocketIoPacket,
@@ -16,11 +16,31 @@ function tokenWithExp(exp: number) {
 }
 
 describe("socket bridge auth", () => {
+  const previousSecret = process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+
+  beforeEach(() => {
+    process.env.ENFYRA_CLIENT_CONTEXT_SECRET = 'test-client-context-secret-0123456789';
+  });
+
+  afterEach(() => {
+    if (previousSecret === undefined) delete process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+    else process.env.ENFYRA_CLIENT_CONTEXT_SECRET = previousSecret;
+  });
+
+  it("omits client context when secret is unset even if inbound socket headers supply one", async () => {
+    delete process.env.ENFYRA_CLIENT_CONTEXT_SECRET;
+    const req = { headers: { 'x-enfyra-client-context': 'forged', 'x-enfyra-pat': 'efy_pat_test', 'x-forwarded-for': '1.1.1.1' }, socket: { remoteAddress: '198.51.100.20' } };
+    await expect(resolveSocketBridgeAuth(req as any)).resolves.toEqual({
+      ok: true,
+      upstreamHeaders: { 'x-enfyra-pat': 'efy_pat_test', 'x-forwarded-for': '1.1.1.1, 198.51.100.20' },
+    });
+  });
+
   it("preserves the observed socket peer after untrusted forwarding headers", async () => {
     const req = { headers: { 'x-enfyra-pat': 'efy_pat_test', 'x-forwarded-for': '1.1.1.1' }, socket: { remoteAddress: '198.51.100.20' } };
     await expect(resolveSocketBridgeAuth(req as any)).resolves.toEqual({
       ok: true,
-      upstreamHeaders: { 'x-enfyra-client-context': expect.any(String), 'x-enfyra-pat': 'efy_pat_test', 'x-forwarded-for': '1.1.1.1, 198.51.100.20' },
+      upstreamHeaders: { 'x-enfyra-client-context': expect.stringMatching(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{43}$/), 'x-enfyra-pat': 'efy_pat_test', 'x-forwarded-for': '1.1.1.1, 198.51.100.20' },
     });
   });
   it("forwards the native ESV PAT header without treating it as a JWT", async () => {
