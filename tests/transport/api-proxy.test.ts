@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { createServer, get as httpGet, type Server } from 'node:http';
+import { createServer, get as httpGet, request as httpRequest, type Server } from 'node:http';
 import { createApp, defineEventHandler, toNodeListener } from 'h3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { proxyToAPI } from '../../app/utils/enfyra/server/proxy';
@@ -184,6 +184,143 @@ describe('API proxy real transport', () => {
     expect(response.status).toBe(204);
     expect(response.headers.get('x-fixture')).toBe('empty');
     expect(await response.text()).toBe('');
+  });
+
+  it('does not throw uncaughtException when upstream rejects a chunked upload early', async () => {
+    config.public.apiUrl = await listen(createServer((_req, res) => {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end('{"message":"Multipart is not enabled for this route method"}');
+    }));
+    const bridgeUrl = await bridge();
+    const uncaught: unknown[] = [];
+    const onUncaught = (err: unknown) => uncaught.push(err);
+    process.on('uncaughtException', onUncaught);
+
+    try {
+      const target = new URL('/api/upload', bridgeUrl);
+      const result = await new Promise<{ status?: number; body: string }>((resolve, reject) => {
+        const req = httpRequest(target, {
+          method: 'POST',
+          headers: { 'content-type': 'multipart/form-data; boundary=----enfyra', 'transfer-encoding': 'chunked' },
+        }, (res) => {
+          const chunks: Buffer[] = [];
+          res.on('data', chunk => chunks.push(Buffer.from(chunk)));
+          res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString() }));
+          res.on('error', reject);
+        });
+        req.on('error', () => {});
+
+        const payloadChunk = Buffer.alloc(16 * 1024, 97);
+        let sent = 0;
+        const timer = setInterval(() => {
+          if (req.destroyed || sent >= 12) {
+            clearInterval(timer);
+            if (!req.writableEnded && !req.destroyed) req.end();
+            return;
+          }
+          sent++;
+          req.write(payloadChunk);
+        }, 10);
+      });
+
+      await new Promise(resolve => setTimeout(resolve, 150));
+      expect(result.status).toBe(400);
+      expect(JSON.parse(result.body)).toEqual({ message: 'Multipart is not enabled for this route method' });
+      expect(uncaught).toEqual([]);
+    } finally {
+      process.off('uncaughtException', onUncaught);
+    }
+  });
+
+  it('applies backpressure to chunked uploads when upstream pauses the request stream', async () => {
+    const totalChunks = 256;
+    const chunk = Buffer.alloc(64 * 1024, 121);
+    let paused = false;
+    let resumeUpstream: (() => void) | undefined;
+
+    config.public.apiUrl = await listen(createServer((req, res) => {
+      req.pause();
+      paused = true;
+      resumeUpstream = () => {
+        let receivedBytes = 0;
+        req.on('data', (data: Buffer) => {
+          receivedBytes += data.byteLength;
+        });
+        req.on('end', () => {
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ receivedBytes }));
+        });
+        req.resume();
+      };
+    }));
+
+    const bridgeUrl = await bridge();
+    const target = new URL('/api/upload', bridgeUrl);
+    let produced = 0;
+    let clientReq: ReturnType<typeof httpRequest> | undefined;
+
+    const responsePromise = new Promise<{ status?: number; body: string }>((resolve, reject) => {
+      const req = httpRequest(target, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream', 'transfer-encoding': 'chunked' },
+      }, (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', data => chunks.push(Buffer.from(data)));
+        res.on('end', () => resolve({ status: res.statusCode, body: Buffer.concat(chunks).toString() }));
+        res.on('error', reject);
+      });
+      clientReq = req;
+      req.on('error', reject);
+
+      const pump = () => {
+        while (!req.destroyed && produced < totalChunks) {
+          produced++;
+          const ok = req.write(chunk);
+          if (produced === totalChunks) {
+            req.end();
+            return;
+          }
+          if (!ok) {
+            req.once('drain', pump);
+            return;
+          }
+        }
+      };
+      pump();
+    });
+
+    try {
+      await vi.waitFor(() => expect(paused).toBe(true), { timeout: 1000 });
+      await new Promise(resolve => setTimeout(resolve, 200));
+      expect(produced).toBeGreaterThan(0);
+      expect(produced).toBeLessThan(totalChunks);
+
+      resumeUpstream!();
+      const response = await responsePromise;
+      expect(response.status).toBe(200);
+      expect(JSON.parse(response.body)).toEqual({ receivedBytes: totalChunks * chunk.byteLength });
+    } finally {
+      if (clientReq && !clientReq.destroyed && !clientReq.writableEnded) {
+        clientReq.destroy();
+      }
+    }
+  });
+
+  it('completes empty POST and DELETE payload requests without hanging', async () => {
+    config.public.apiUrl = await listen(createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ method: req.method, len: Buffer.concat(chunks).length }));
+    }));
+    const bridgeUrl = await bridge();
+    const postRes = await fetch(bridgeUrl + '/api/v1/empty-post', { method: 'POST' });
+    expect(postRes.status).toBe(200);
+    expect(await postRes.json()).toEqual({ method: 'POST', len: 0 });
+
+    const delRes = await fetch(bridgeUrl + '/api/v1/item/1', { method: 'DELETE' });
+    expect(delRes.status).toBe(200);
+    expect(await delRes.json()).toEqual({ method: 'DELETE', len: 0 });
   });
 
 });
