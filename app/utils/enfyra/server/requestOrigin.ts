@@ -10,6 +10,12 @@ proxyPeers.addSubnet('192.168.0.0', 16);
 proxyPeers.addAddress('::1', 'ipv6');
 proxyPeers.addSubnet('fc00::', 7, 'ipv6');
 
+const SIMPLE_HOST_RE = /^[a-z0-9.-]+(?::([1-9]\d*))?$/;
+const sameOriginCache = new WeakMap<
+  IncomingMessage,
+  { host: unknown; proto: unknown; origin: unknown; result: boolean }
+>();
+
 export function getAppRequestOrigin(req: IncomingMessage): string | null {
   const host = req.headers?.host;
   if (typeof host !== 'string' || !host || /[\s/\\@?#]/.test(host)) return null;
@@ -23,6 +29,13 @@ export function getAppRequestOrigin(req: IncomingMessage): string | null {
     if (forwardedProtocol !== 'https' && forwardedProtocol !== 'http') return null;
     protocol = forwardedProtocol;
   }
+  const simple = SIMPLE_HOST_RE.exec(host);
+  if (simple) {
+    const port = simple[1];
+    if (!port || (protocol === 'http' && port !== '80') || (protocol === 'https' && port !== '443')) {
+      return `${protocol}://${host}`;
+    }
+  }
   try {
     return new URL(`${protocol}://${host}`).origin;
   } catch {
@@ -32,5 +45,14 @@ export function getAppRequestOrigin(req: IncomingMessage): string | null {
 
 export function isSameAppOrigin(req: IncomingMessage): boolean {
   const origin = req.headers?.origin;
-  return typeof origin === 'string' && origin === getAppRequestOrigin(req);
+  if (typeof origin !== 'string') return false;
+  const host = req.headers?.host;
+  const proto = req.headers?.['x-forwarded-proto'];
+  const cached = sameOriginCache.get(req);
+  if (cached && cached.host === host && cached.proto === proto && cached.origin === origin) {
+    return cached.result;
+  }
+  const result = origin === getAppRequestOrigin(req);
+  sameOriginCache.set(req, { host, proto, origin, result });
+  return result;
 }

@@ -86,7 +86,7 @@ function startBridge(
 
     const ws = new WebSocket(
       `${wsUrl}/socket.io/?EIO=4&transport=websocket`,
-      { headers: upstreamHeaders },
+      { headers: upstreamHeaders, perMessageDeflate: false },
     );
     upstream = ws;
 

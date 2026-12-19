@@ -10,7 +10,7 @@ export function beginProxyDelivery(event: H3Event, hop: ProxyDeliverySnapshot['h
   const snapshot: ProxyDeliverySnapshot = {
     component: 'EnfyraProxyDelivery', hop, hopId: randomUUID(),
     ...(typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? { parentHopId: value } : {}),
-    parentLinkTrusted: false, startedAt: new Date(start).toISOString(), elapsedMs: 0,
+    parentLinkTrusted: false, startedAt: '', elapsedMs: 0,
     bytes: 0, chunks: 0, events: {}, headersSent: false,
     writableEnded: false, writableFinished: false, destroyed: false,
   };
@@ -32,8 +32,11 @@ export function beginProxyDelivery(event: H3Event, hop: ProxyDeliverySnapshot['h
   const report = () => {
     if (reported || (!snapshot.firstCause && (!event.node.res.destroyed || event.node.res.writableFinished))) return;
     reported = true;
+    const nowElapsed = elapsed();
+    if (!snapshot.startedAt) snapshot.startedAt = new Date(start).toISOString();
+    if (snapshot.chunks > 0 && snapshot.lastByteMs === undefined) snapshot.lastByteMs = nowElapsed;
     Object.assign(snapshot, {
-      elapsedMs: elapsed(), headersSent: event.node.res.headersSent,
+      elapsedMs: nowElapsed, headersSent: event.node.res.headersSent,
       writableEnded: event.node.res.writableEnded, writableFinished: event.node.res.writableFinished,
       destroyed: event.node.res.destroyed,
     });
@@ -43,7 +46,11 @@ export function beginProxyDelivery(event: H3Event, hop: ProxyDeliverySnapshot['h
     snapshot, mark, failure, report,
     chunk(bytes: number) {
       if (bytes <= 0) return;
-      mark('body_first_byte'); snapshot.lastByteMs = elapsed();
+      if (snapshot.chunks === 0) {
+        const firstElapsed = elapsed();
+        snapshot.events.body_first_byte ??= firstElapsed;
+        snapshot.lastByteMs = firstElapsed;
+      }
       snapshot.bytes = Math.min(Number.MAX_SAFE_INTEGER, snapshot.bytes + bytes);
       snapshot.chunks = Math.min(Number.MAX_SAFE_INTEGER, snapshot.chunks + 1);
     },
