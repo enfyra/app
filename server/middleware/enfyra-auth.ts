@@ -7,7 +7,7 @@ import {
 import { clearAuthCookies } from "~/utils/enfyra/server/authCookies";
 import { isSameAppOrigin } from "~/utils/enfyra/server/requestOrigin";
 import { isInvalidRefreshSessionError } from "~/utils/enfyra/server/sessionExpiry";
-import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from "~/constants/enfyra";
+import { ACCESS_TOKEN_KEY } from "~/constants/enfyra";
 import { getValidatedOrigins } from "./cors";
 import { isSocketBridgeOriginAllowed } from "../utils/socket-bridge-policy";
 
@@ -70,12 +70,11 @@ export default defineEventHandler(async (event) => {
     return;
   }
 
-  const { accessToken, needsRefresh } = validateTokens(event);
+  const { accessToken, refreshToken, needsRefresh } = validateTokens(event);
 
   let currentAccessToken: string | null = accessToken;
 
   if (needsRefresh) {
-    const refreshToken = getCookie(event, REFRESH_TOKEN_KEY);
     if (refreshToken) {
       try {
         const config = useRuntimeConfig();

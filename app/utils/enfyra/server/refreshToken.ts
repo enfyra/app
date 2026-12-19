@@ -1,5 +1,5 @@
 import { buildForwardedHeaders } from "./forwardedHeaders";
-import { getCookie, type H3Event } from "h3";
+import { parseCookies, type H3Event } from "h3";
 import { $fetch } from "ofetch";
 import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from "~/constants/enfyra";
 import { normalizeUrl } from "~/utils/api/url";
@@ -7,6 +7,7 @@ import { setAuthCookies } from "~/utils/enfyra/server/authCookies";
 
 interface TokenValidationResult {
   accessToken: string | null;
+  refreshToken: string | null;
   needsRefresh: boolean;
 }
 
@@ -20,11 +21,30 @@ const REFRESH_REUSE_WINDOW_MS = 30_000;
 const ACCESS_TOKEN_REFRESH_LEEWAY_MS = 30_000;
 const REFRESH_FETCH_TIMEOUT_MS = 10_000;
 const MAX_REFRESH_RESULTS = 1_000;
+const MAX_JWT_EXP_CACHE = 512;
+const jwtExpCache = new Map<string, number | null>();
 const refreshRequests = new Map<string, Promise<RefreshTokenResponse>>();
 const refreshResults = new Map<
   string,
   { expiresAt: number; response: RefreshTokenResponse }
 >();
+
+function getJwtExpMs(token: string): number | null {
+  if (jwtExpCache.has(token)) {
+    const cached = jwtExpCache.get(token) ?? null;
+    jwtExpCache.delete(token);
+    jwtExpCache.set(token, cached);
+    return cached;
+  }
+  const decoded = decodeJWT(token);
+  const expMs = decoded?.exp ? decoded.exp * 1000 : null;
+  if (jwtExpCache.size >= MAX_JWT_EXP_CACHE) {
+    const oldestKey = jwtExpCache.keys().next().value;
+    if (oldestKey !== undefined) jwtExpCache.delete(oldestKey);
+  }
+  jwtExpCache.set(token, expMs);
+  return expMs;
+}
 
 export function decodeJWT(token: string): any {
   try {
@@ -43,37 +63,38 @@ export function decodeJWT(token: string): any {
 }
 
 export function isAccessTokenExpired(accessToken: string): boolean {
-  const decoded = decodeJWT(accessToken);
-  if (!decoded || !decoded.exp) {
+  const expirationTime = getJwtExpMs(accessToken);
+  if (expirationTime === null) {
     return true;
   }
-
-  const expirationTime = decoded.exp * 1000;
   return Date.now() >= expirationTime;
 }
 
 export function shouldRefreshAccessToken(accessToken: string): boolean {
-  const decoded = decodeJWT(accessToken);
-  if (!decoded || !decoded.exp) {
+  const expirationTime = getJwtExpMs(accessToken);
+  if (expirationTime === null) {
     return true;
   }
-
-  return Date.now() >= decoded.exp * 1000 - ACCESS_TOKEN_REFRESH_LEEWAY_MS;
+  return Date.now() >= expirationTime - ACCESS_TOKEN_REFRESH_LEEWAY_MS;
 }
 
 export function validateTokens(event: H3Event): TokenValidationResult {
-  const accessToken = getCookie(event, ACCESS_TOKEN_KEY);
-  const refreshToken = getCookie(event, REFRESH_TOKEN_KEY);
+  if (!event.node?.req?.headers?.cookie) {
+    return { accessToken: null, refreshToken: null, needsRefresh: false };
+  }
+  const cookies = parseCookies(event);
+  const accessToken = cookies[ACCESS_TOKEN_KEY] ?? null;
+  const refreshToken = cookies[REFRESH_TOKEN_KEY] ?? null;
   const accessNeedsRefresh = !accessToken || shouldRefreshAccessToken(accessToken);
 
   if (accessToken && !accessNeedsRefresh) {
-    return { accessToken, needsRefresh: false };
+    return { accessToken, refreshToken, needsRefresh: false };
   }
   if (refreshToken && accessNeedsRefresh) {
-    return { accessToken: null, needsRefresh: true };
+    return { accessToken: null, refreshToken, needsRefresh: true };
   }
 
-  return { accessToken: null, needsRefresh: false };
+  return { accessToken: null, refreshToken, needsRefresh: false };
 }
 
 export async function refreshAccessToken(

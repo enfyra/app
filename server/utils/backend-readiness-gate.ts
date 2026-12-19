@@ -33,6 +33,9 @@ export function createBackendReadinessGate(
   }
 
   return {
+    isReady() {
+      return Date.now() < readyUntil;
+    },
     async wait(signal) {
       signal?.throwIfAborted();
       if (Date.now() < readyUntil) return;
