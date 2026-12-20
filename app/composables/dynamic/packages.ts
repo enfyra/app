@@ -107,11 +107,32 @@ async function fetchVersionMap(): Promise<Map<string, string>> {
   return request;
 }
 
+async function fetchPackageBundleText(
+  packageName: string,
+  version: string | undefined,
+  loadedExternals: string[],
+): Promise<string> {
+  const versionParam = version ? `&version=${encodeURIComponent(version)}` : "";
+  const externalsParam = loadedExternals.length > 0
+    ? `&externals=${encodeURIComponent(JSON.stringify(loadedExternals))}`
+    : "";
+
+  const response = await fetch(
+    `/api/packages?name=${encodeURIComponent(packageName)}${versionParam}${externalsParam}`,
+    version ? undefined : { cache: "no-cache" }
+  );
+  if (!response.ok) {
+    throw new Error(`Failed to load package: ${response.statusText}`);
+  }
+  return await response.text();
+}
+
 async function loadSinglePackage(
   packageName: string,
   packagesObject: Record<string, any>,
   loadedExternals: string[] = [],
   options: ExtensionPreparationOptions = {},
+  prefetchedCodePromise?: Promise<string>,
 ): Promise<any> {
   const pending = loadingPackages.get(packageName);
   if (pending) {
@@ -130,22 +151,13 @@ async function loadSinglePackage(
   const promise = (async () => {
     assertPackageAliasesAvailable(packagesObject, packageName);
     try {
-      const versionMap = await fetchVersionMap();
-      const version = versionMap.get(packageName);
-      const versionParam = version ? `&version=${encodeURIComponent(version)}` : "";
-      const externalsParam = loadedExternals.length > 0
-        ? `&externals=${encodeURIComponent(JSON.stringify(loadedExternals))}`
-        : "";
-
-      const response = await fetch(
-        `/api/packages?name=${encodeURIComponent(packageName)}${versionParam}${externalsParam}`,
-        version ? undefined : { cache: "no-cache" }
-      );
-      if (!response.ok) {
-        throw new Error(`Failed to load package: ${response.statusText}`);
-      }
-
-      const code = await response.text();
+      const code = prefetchedCodePromise
+        ? await prefetchedCodePromise
+        : await fetchPackageBundleText(
+            packageName,
+            (await fetchVersionMap()).get(packageName),
+            loadedExternals,
+          );
       if (!promoted) await Promise.race([options.checkpoint?.(), promotion]);
       const moduleUrl = URL.createObjectURL(
         new Blob([code], { type: "application/javascript" })
@@ -287,11 +299,29 @@ export async function getPackages(packageNames?: string[], options: ExtensionPre
 
   const loadStart = performance.now();
 
+  const initialExternals = getLoadedExternalNames(packagesObject, versionMap);
+  const prefetchedCodes = new Map<string, Promise<string>>();
+  if (packagesToLoad.length > 1) {
+    for (const pkgName of packagesToLoad) {
+      if (loadingPackages.has(pkgName)) continue;
+      const externals = initialExternals.filter((name) => name !== pkgName);
+      const codePromise = fetchPackageBundleText(pkgName, versionMap.get(pkgName), externals);
+      codePromise.catch(() => {});
+      prefetchedCodes.set(pkgName, codePromise);
+    }
+  }
+
   for (const pkgName of packagesToLoad) {
     await options.checkpoint?.();
     const loadedExternals = getLoadedExternalNames(packagesObject, versionMap)
       .filter((name) => name !== pkgName);
-    await loadSinglePackage(pkgName, packagesObject, loadedExternals, options);
+    await loadSinglePackage(
+      pkgName,
+      packagesObject,
+      loadedExternals,
+      options,
+      prefetchedCodes.get(pkgName),
+    );
   }
 
   if (PERF_ENABLED && import.meta.dev) {

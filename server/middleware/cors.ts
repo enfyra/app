@@ -1,5 +1,6 @@
 import { createError, defineEventHandler, getRequestHeader, setHeader, setResponseStatus } from "h3";
 import { isSameAppOrigin } from '~/utils/enfyra/server/requestOrigin';
+import { getBackendReadyGeneration, isBackendReady } from '../utils/backend-readiness';
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -11,6 +12,7 @@ interface CorsCache {
 
 const CACHE_TTL = 5 * 60 * 1000;
 const ERROR_COOLDOWN = 30 * 1000;
+const COLD_ERROR_COOLDOWN = 2 * 1000;
 const CORS_FETCH_TIMEOUT_MS = 5_000;
 const DEFAULT_ALLOWED_HEADERS = 'Content-Type, Authorization, X-Requested-With, X-Correlation-ID, Paddle-Signature, Range';
 
@@ -20,11 +22,15 @@ let cachedCorsData: CorsCache = {
   loaded: false,
 };
 let lastFetchError = 0;
+let lastErrorReadyGeneration = 0;
+let lastErrorDuringColdBackend = false;
 let inFlightOriginsFetch: Promise<CorsCache> | null = null;
 
 async function fetchAllowedOrigins(): Promise<string[] | null> {
   const markUnavailable = (message: string, error?: unknown): null => {
     lastFetchError = Date.now();
+    lastErrorReadyGeneration = getBackendReadyGeneration();
+    lastErrorDuringColdBackend = !isBackendReady();
     if (error) {
       console.error(`[CORS] ${message}:`, error);
     } else {
@@ -93,7 +99,17 @@ function refreshAllowedOrigins(): Promise<CorsCache> {
 export async function getValidatedOrigins(): Promise<CorsCache> {
   const now = Date.now();
   const isCacheExpired = now - cachedCorsData.timestamp > CACHE_TTL;
-  const inErrorCooldown = now - lastFetchError < ERROR_COOLDOWN;
+  const backendReadyNow = isBackendReady();
+  const readyTransitioned =
+    lastFetchError > 0 &&
+    (getBackendReadyGeneration() !== lastErrorReadyGeneration ||
+      (lastErrorDuringColdBackend && backendReadyNow));
+  if (readyTransitioned) {
+    lastFetchError = 0;
+    lastErrorDuringColdBackend = false;
+  }
+  const cooldownMs = cachedCorsData.loaded ? ERROR_COOLDOWN : COLD_ERROR_COOLDOWN;
+  const inErrorCooldown = lastFetchError > 0 && now - lastFetchError < cooldownMs;
 
   if (isCacheExpired && !inErrorCooldown) {
     return refreshAllowedOrigins();
@@ -104,6 +120,7 @@ export async function getValidatedOrigins(): Promise<CorsCache> {
 
 export async function initCorsCache(): Promise<void> {
   lastFetchError = 0;
+  lastErrorDuringColdBackend = false;
   inFlightOriginsFetch = null;
   await refreshAllowedOrigins();
 }
@@ -111,6 +128,7 @@ export async function initCorsCache(): Promise<void> {
 export async function clearCorsCache(newOrigins?: string[]) {
   inFlightOriginsFetch = null;
   lastFetchError = 0;
+  lastErrorDuringColdBackend = false;
   if (newOrigins !== undefined && newOrigins !== null) {
     cachedCorsData = { origins: newOrigins, timestamp: Date.now(), loaded: true };
   } else {

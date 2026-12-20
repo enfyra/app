@@ -61,13 +61,13 @@ function isUpdateBody(body: ApiBody | undefined): body is Record<string, unknown
 async function fetchApi<T>(context: ApiTransportContext, path: string, body: ApiBody | undefined, headers = context.headers): Promise<T> {
   context.onAttempt(path);
   try {
-    return await $fetch<T>(path, {
+    return (await $fetch<T>(path, {
       method: context.method,
       ...(body ? { body: toRaw(body) } : {}),
       headers,
       ...(context.query !== undefined ? { query: context.query } : {}),
       signal: context.signal,
-    });
+    })) as T;
   } catch (error) {
     const failure = getApiErrorRecord(error);
     if (failure) failure.request ??= path;
