@@ -67,8 +67,6 @@ export default defineNuxtConfig({
         {
           rel: "stylesheet",
           href: "https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap",
-          media: "print",
-          onload: "this.media='all'",
         },
       ],
       title: "Enfyra App - Content Management System",
