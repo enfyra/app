@@ -4,6 +4,26 @@ import { createBackendReadinessGate } from './backend-readiness-gate';
 import type { BackendReadinessGate } from '../types/backend-readiness';
 
 let backend: { rawBaseUrl: string; url: string; timeoutMs: number; gate: BackendReadinessGate } | undefined;
+let readyGeneration = 0;
+let lastKnownReady = false;
+
+function syncReadyTransition(isNowReady: boolean): void {
+  if (isNowReady && !lastKnownReady) {
+    readyGeneration += 1;
+  }
+  lastKnownReady = isNowReady;
+}
+
+export function isBackendReady(): boolean {
+  const ready = backend?.gate.isReady() === true;
+  syncReadyTransition(ready);
+  return ready;
+}
+
+export function getBackendReadyGeneration(): number {
+  isBackendReady();
+  return readyGeneration;
+}
 
 function gateFor(baseUrl: string, timeoutMs: number) {
   if (backend?.rawBaseUrl === baseUrl && backend.timeoutMs === timeoutMs) return backend.gate;
@@ -35,6 +55,7 @@ function gateFor(baseUrl: string, timeoutMs: number) {
 }
 
 export function invalidateBackendReadiness(): void {
+  lastKnownReady = false;
   backend?.gate.invalidate();
 }
 
@@ -46,11 +67,13 @@ export async function waitForBackend(
   if (!baseUrl) throw createError({ statusCode: 503, message: 'Backend is not configured' });
   const gate = gateFor(baseUrl, timeoutMs);
   if (gate.isReady()) {
+    syncReadyTransition(true);
     if (event.node.req.aborted || event.node.res.destroyed) {
       throw createError({ statusCode: 499, message: 'Request canceled' });
     }
     return;
   }
+  syncReadyTransition(false);
   const controller = new AbortController();
   const onClose = () => controller.abort();
   event.node.res.once('close', onClose);
@@ -58,6 +81,7 @@ export async function waitForBackend(
   if (event.node.req.aborted || event.node.res.destroyed) controller.abort();
   try {
     await gate.wait(controller.signal);
+    syncReadyTransition(true);
   } catch {
     if (controller.signal.aborted) throw createError({ statusCode: 499, message: 'Request canceled' });
     setHeader(event, 'Retry-After', 1);
