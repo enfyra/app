@@ -12,10 +12,7 @@ type RouteEditorWorkflowOptions = {
 
 const ROUTE_HANDLER_WORKFLOW_FIELDS = [
   "id",
-  "name",
   "description",
-  "isEnabled",
-  "isSystem",
   "method.id",
   "method.name",
 ].join(",");
@@ -314,9 +311,12 @@ export function useRouteEditorWorkflows(options: RouteEditorWorkflowOptions) {
   });
 
   async function deleteHandler(handler: any) {
+    const handlerLabel = handler.method?.name
+      ? `${handler.method.name} handler`
+      : handler.description || "this handler";
     const ok = await confirm({
       title: "Delete Handler",
-      content: `Are you sure you want to delete handler "${handler.name || "Unnamed"}"?`,
+      content: `Are you sure you want to delete "${handlerLabel}"?`,
       confirmText: "Delete",
       cancelText: "Cancel",
     });

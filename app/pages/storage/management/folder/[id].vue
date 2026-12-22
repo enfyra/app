@@ -89,7 +89,8 @@ const files = computed(() => folderFiles.value?.data || []);
 const fileTotal = computed(() => folderFiles.value?.meta?.filterCount || 0);
 
 const {
-  showUploadModal, selectedStorage, storageOptions, storageConfigsPending,
+  showUploadModal, selectedStorage, isPublic, description, maxUploadSize,
+  storageOptions, storageConfigsPending,
   storageConfigsError, fetchStorageConfigs, aggregateUploadProgress,
   fileUploadProgressByIndex, uploadPending, handleFileUpload,
 } = useFileManagerUpload({ folderId: () => route.params.id as string, onUploaded: fetchFiles });
@@ -216,42 +217,62 @@ watch(
       title="Upload Files"
       :multiple="true"
       accept="*/*"
-      :max-size="50 * 1024 * 1024"
+      :max-size="maxUploadSize"
       :loading="uploadPending"
       :upload-progress="aggregateUploadProgress"
       :file-progress="fileUploadProgressByIndex"
       @upload="handleFileUpload"
     >
       <template #header-content>
-        <div class="mb-4">
-          <label class="block text-sm font-medium text-[var(--text-secondary)] mb-2">
-            Storage Location
-          </label>
-          <USelectMenu
-            v-bind="selectedStorage === undefined ? {} : { modelValue: selectedStorage }"
-            @update:model-value="selectedStorage = $event"
-            :items="storageOptions"
-            placeholder="Select storage (optional)"
-            size="lg"
-            :loading="storageConfigsPending"
-            :disabled="storageConfigsPending"
-            class="w-full"
-          />
-          <UAlert
-            v-if="storageConfigsError"
-            color="error"
-            variant="soft"
-            icon="lucide:triangle-alert"
-            title="Storage locations could not be loaded"
-            :description="storageConfigsError.message"
-            :actions="[{
-              label: 'Retry',
-              color: 'error',
-              variant: 'soft',
-              onClick: () => fetchStorageConfigs()
-            }]"
-            class="mt-3"
-          />
+        <div class="mb-4 space-y-3">
+          <div>
+            <label class="block text-sm font-medium text-[var(--text-secondary)] mb-2">
+              Storage Location
+            </label>
+            <USelectMenu
+              v-bind="selectedStorage === undefined ? {} : { modelValue: selectedStorage }"
+              @update:model-value="selectedStorage = $event"
+              :items="storageOptions"
+              placeholder="Select storage (optional)"
+              size="lg"
+              :loading="storageConfigsPending"
+              :disabled="storageConfigsPending"
+              class="w-full"
+            />
+            <UAlert
+              v-if="storageConfigsError"
+              color="error"
+              variant="soft"
+              icon="lucide:triangle-alert"
+              title="Storage locations could not be loaded"
+              :description="storageConfigsError.message"
+              :actions="[{
+                label: 'Retry',
+                color: 'error',
+                variant: 'soft',
+                onClick: () => fetchStorageConfigs()
+              }]"
+              class="mt-3"
+            />
+          </div>
+          <div class="flex items-center gap-3 py-1">
+            <USwitch v-model="isPublic" :disabled="uploadPending" />
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-[var(--text-primary)]">Public file</p>
+              <p class="text-xs text-[var(--text-tertiary)]">Allow unauthenticated access via asset URL (defaults to private)</p>
+            </div>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-[var(--text-secondary)] mb-1">
+              Description (optional)
+            </label>
+            <UInput
+              v-model="description"
+              placeholder="Add an optional description"
+              :disabled="uploadPending"
+              class="w-full"
+            />
+          </div>
         </div>
       </template>
     </LazyCommonUploadModal>

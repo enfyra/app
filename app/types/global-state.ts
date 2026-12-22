@@ -6,6 +6,7 @@ export interface GlobalSettings {
   projectDescription?: string | null;
   projectFavicon?: string | null;
   enfyraVersion?: string;
+  maxUploadFileSize?: number | null;
   defaultPage?: DefaultPageMenu | string | number | null;
 }
 

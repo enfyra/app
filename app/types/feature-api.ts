@@ -157,6 +157,7 @@ export interface FeatureStorageConfig extends FeatureIdentity {
   type: string;
   driver?: string | null;
   isEnabled: boolean;
+  isSystem?: boolean;
 }
 
 export interface FeatureFolder extends FeatureIdentity {

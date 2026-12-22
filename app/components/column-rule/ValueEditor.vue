@@ -17,6 +17,10 @@ const formatOptions = [
 ]
 
 function setNumber(v: any) {
+  if (v === "" || v === null || v === undefined) {
+    value.value = { v: null }
+    return
+  }
   const n = Number(v)
   value.value = { v: Number.isNaN(n) ? null : n }
 }

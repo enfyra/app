@@ -4,6 +4,7 @@ import {
   EXP_TIME_KEY,
   REFRESH_TOKEN_KEY,
 } from "~/constants/enfyra";
+import { getAppRequestOrigin } from "./requestOrigin";
 
 export type AuthCookiePayload = {
   accessToken: string;
@@ -26,30 +27,32 @@ export function setAuthCookies(
 ) {
   const accessMaxAge = getEpochMsCookieMaxAge(expTime) ?? getJwtCookieMaxAge(accessToken);
   const refreshMaxAge = getJwtCookieMaxAge(refreshToken);
+  const secure = isSecureAuthCookieRequest(event);
 
   setCookie(
     event,
     ACCESS_TOKEN_KEY,
     accessToken,
-    createCookieOptions(accessMaxAge)
+    createCookieOptions(secure, accessMaxAge)
   );
   setCookie(
     event,
     REFRESH_TOKEN_KEY,
     refreshToken,
-    createCookieOptions(refreshMaxAge)
+    createCookieOptions(secure, refreshMaxAge)
   );
   setCookie(
     event,
     EXP_TIME_KEY,
     String(expTime),
-    createCookieOptions(refreshMaxAge ?? accessMaxAge)
+    createCookieOptions(secure, refreshMaxAge ?? accessMaxAge)
   );
 }
 
 export function clearAuthCookies(event: H3Event) {
+  const secure = isSecureAuthCookieRequest(event);
   for (const name of [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, EXP_TIME_KEY]) {
-    deleteCookie(event, name, createCookieOptions());
+    deleteCookie(event, name, createCookieOptions(secure));
   }
 }
 
@@ -72,10 +75,18 @@ function getEpochMsCookieMaxAge(expTime: string | number): number | undefined {
   return Math.max(0, maxAge);
 }
 
-function createCookieOptions(maxAge?: number): AuthCookieOptions {
+function isSecureAuthCookieRequest(event: H3Event): boolean {
+  const origin = event?.node?.req ? getAppRequestOrigin(event.node.req) : null;
+  if (origin) {
+    return origin.startsWith("https://");
+  }
+  return !import.meta.dev;
+}
+
+function createCookieOptions(secure: boolean, maxAge?: number): AuthCookieOptions {
   const options: AuthCookieOptions = {
     httpOnly: true,
-    secure: !import.meta.dev,
+    secure,
     sameSite: "lax",
     path: "/",
   };

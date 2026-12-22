@@ -17,17 +17,54 @@ interface RefreshTokenResponse {
   expTime: number;
 }
 
-const REFRESH_REUSE_WINDOW_MS = 30_000;
 const ACCESS_TOKEN_REFRESH_LEEWAY_MS = 30_000;
 const REFRESH_FETCH_TIMEOUT_MS = 10_000;
-const MAX_REFRESH_RESULTS = 1_000;
+const REFRESH_RESULT_TTL_MS = 10_000;
+const MAX_REFRESH_RESULTS = 256;
 const MAX_JWT_EXP_CACHE = 512;
 const jwtExpCache = new Map<string, number | null>();
 const refreshRequests = new Map<string, Promise<RefreshTokenResponse>>();
 const refreshResults = new Map<
   string,
-  { expiresAt: number; response: RefreshTokenResponse }
+  { response: RefreshTokenResponse; expiresAt: number }
 >();
+
+export function clearRefreshCache(refreshToken?: string): void {
+  if (!refreshToken) {
+    refreshResults.clear();
+    return;
+  }
+  refreshResults.delete(refreshToken);
+  for (const [key, entry] of refreshResults.entries()) {
+    if (entry.response.refreshToken === refreshToken) {
+      refreshResults.delete(key);
+    }
+  }
+}
+
+function getCachedRefreshResult(refreshToken: string): RefreshTokenResponse | null {
+  const entry = refreshResults.get(refreshToken);
+  if (!entry) return null;
+  if (Date.now() >= entry.expiresAt) {
+    refreshResults.delete(refreshToken);
+    return null;
+  }
+  return entry.response;
+}
+
+function cacheRefreshResult(
+  refreshToken: string,
+  response: RefreshTokenResponse
+): void {
+  if (refreshResults.size >= MAX_REFRESH_RESULTS) {
+    const oldestKey = refreshResults.keys().next().value;
+    if (oldestKey !== undefined) refreshResults.delete(oldestKey);
+  }
+  refreshResults.set(refreshToken, {
+    response,
+    expiresAt: Date.now() + REFRESH_RESULT_TTL_MS,
+  });
+}
 
 function getJwtExpMs(token: string): number | null {
   if (jwtExpCache.has(token)) {
@@ -103,54 +140,32 @@ export async function refreshAccessToken(
   apiUrl: string
 ): Promise<string> {
   try {
-    const cached = refreshResults.get(refreshToken);
-    if (cached && cached.expiresAt > Date.now()) {
-      setRefreshedAuthCookies(event, cached.response);
-      return cached.response.accessToken;
-    }
-
+    const cached = getCachedRefreshResult(refreshToken);
     if (cached) {
-      refreshResults.delete(refreshToken);
+      setRefreshedAuthCookies(event, cached);
+      return cached.accessToken;
     }
 
     let refreshRequest = refreshRequests.get(refreshToken);
     if (!refreshRequest) {
-      refreshRequest = $fetch<RefreshTokenResponse>(
-        normalizeUrl(apiUrl, "/auth/refresh-token"),
-        {
-          method: "POST",
-          body: { refreshToken },
-          headers: buildForwardedHeaders(event.node.req),
-          timeout: REFRESH_FETCH_TIMEOUT_MS,
-        }
-      );
-      refreshRequests.set(refreshToken, refreshRequest);
-      refreshRequest
-        .then((response) => {
-          if (refreshResults.size >= MAX_REFRESH_RESULTS) {
-            const oldestKey = refreshResults.keys().next().value;
-            if (oldestKey !== undefined) refreshResults.delete(oldestKey);
-          }
-          refreshResults.set(refreshToken, {
-            expiresAt: Date.now() + REFRESH_REUSE_WINDOW_MS,
-            response,
-          });
-          const timer = setTimeout(() => {
-            const cached = refreshResults.get(refreshToken);
-            if (cached && cached.response === response) {
-              refreshResults.delete(refreshToken);
+      refreshRequest = (async () => {
+        try {
+          const res = await $fetch<RefreshTokenResponse>(
+            normalizeUrl(apiUrl, "/auth/refresh-token"),
+            {
+              method: "POST",
+              body: { refreshToken },
+              headers: buildForwardedHeaders(event.node.req),
+              timeout: REFRESH_FETCH_TIMEOUT_MS,
             }
-          }, REFRESH_REUSE_WINDOW_MS);
-          if (typeof timer === "object" && timer !== null && "unref" in timer) {
-            timer.unref();
-          }
-        })
-        .catch(() => {
-          refreshResults.delete(refreshToken);
-        })
-        .finally(() => {
+          );
+          cacheRefreshResult(refreshToken, res);
+          return res;
+        } finally {
           refreshRequests.delete(refreshToken);
-        });
+        }
+      })();
+      refreshRequests.set(refreshToken, refreshRequest);
     }
 
     const response = await refreshRequest;

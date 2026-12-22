@@ -195,11 +195,11 @@ function clearPreview() {
   previewHeaderActions.value = [];
   previewSubHeaderActions.value = [];
   previewPageHeader.value = null;
-  void restoreExtensionGlobals();
+  void restoreExtensionGlobals?.();
 }
 
 onBeforeUnmount(() => {
-  void restoreExtensionGlobals();
+  void restoreExtensionGlobals?.();
 });
 
 function handlePreviewHeaderActionClick(action: any) {

@@ -6,8 +6,8 @@ const { register: registerHeaderActions } = useHeaderActionRegistry();
 const route = useRoute();
 const notify = useNotify();
 const { confirm } = useConfirm();
-const { updateFileTimestamp } = useGlobalState();
-const { getPreviewUrl } = useFileUrl();
+const { settings, updateFileTimestamp } = useGlobalState();
+const { getFileUrl, getPreviewUrl } = useFileUrl();
 const fileId = route.params.id as string;
 const { getIdFieldName } = useDatabase();
 
@@ -19,6 +19,7 @@ const {
   query: computed(() => {
     const idField = getIdFieldName();
     return {
+    fields: "*,storageConfig.*",
     filter: {
         [idField]: {
         _eq: fileId,
@@ -264,11 +265,21 @@ const updatedAtLabel = computed(() => {
   return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 });
 
+const assetUrl = computed(() => getFileUrl(fileId));
 const previewUrl = computed(() => (isImageFile.value ? getPreviewUrl(fileId) : ''));
-const publicFileUrl = computed(() => currentFile.value?.location || currentFile.value?.url || '');
+const publicFileUrl = computed(() => {
+  const direct = currentFile.value?.location || currentFile.value?.url || '';
+  if (direct && /^https?:\/\//i.test(direct)) return direct;
+  if (!assetUrl.value) return '';
+  return typeof window !== 'undefined' ? `${window.location.origin}${assetUrl.value}` : assetUrl.value;
+});
+const maxUploadSize = computed(() => {
+  const configured = Number(settings.value?.maxUploadFileSize);
+  return Number.isFinite(configured) && configured > 0 ? configured : 50 * 1024 * 1024;
+});
 
 function openOriginal() {
-  if (previewUrl.value) window.open(previewUrl.value, '_blank');
+  if (assetUrl.value) window.open(assetUrl.value, '_blank', 'noopener');
 }
 
 async function copyPublicUrl() {
@@ -487,7 +498,7 @@ function getFileIconAndColor(mimetype: string): {
               <p class="mt-1 break-all font-mono text-xs text-[var(--text-secondary)]">{{ publicFileUrl }}</p>
             </div>
 
-            <div v-if="isImageFile" class="mt-auto flex flex-wrap items-center gap-2 p-4">
+            <div v-if="assetUrl" class="mt-auto flex flex-wrap items-center gap-2 p-4">
               <UButton icon="lucide:external-link" size="sm" variant="outline" color="neutral" label="Open original" @click="openOriginal" />
             </div>
           </div>
@@ -533,6 +544,7 @@ function getFileIconAndColor(mimetype: string): {
       v-model="showReplaceModal"
       :title="`Replace ${form.filename || 'File'}`"
       :multiple="false"
+      :max-size="maxUploadSize"
       :loading="updateLoading"
       :upload-progress="replaceProgress"
       @upload="handleReplaceFileSuccess"

@@ -6,8 +6,13 @@ definePageMeta({
 const route = useRoute();
 const colorMode = useColorMode();
 
-const status = ref<'idle' | 'creating' | 'sending' | 'done' | 'error'>('idle');
+const status = ref<'confirm' | 'creating' | 'sending' | 'done' | 'error'>('confirm');
 const errorMessage = ref('');
+const callbackUrl = computed(() => {
+  const raw = route.query.callback;
+  return typeof raw === 'string' ? raw : undefined;
+});
+const callbackValid = computed(() => isValidCallback(callbackUrl.value));
 
 const {
   data: createdToken,
@@ -32,6 +37,9 @@ function isValidCallback(value: string | undefined): boolean {
   if (!value) return false;
   try {
     const parsed = new URL(value);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
     return parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
   } catch {
     return false;
@@ -90,7 +98,10 @@ async function createAndRedirect() {
 onMounted(() => {
   const { markInitialReady } = useInitialLoading();
   markInitialReady();
-  createAndRedirect();
+  if (!callbackValid.value) {
+    status.value = 'error';
+    errorMessage.value = 'Invalid or missing callback URL. This page must be opened from the Enfyra MCP CLI.';
+  }
 });
 </script>
 
@@ -214,7 +225,39 @@ onMounted(() => {
         </div>
 
         <div class="mcp-setup-status-card" role="status" aria-live="polite">
-          <template v-if="status === 'idle' || status === 'creating'">
+          <template v-if="status === 'confirm'">
+            <div class="mcp-setup-status-icon creating">
+              <UIcon name="lucide:shield-alert" class="text-2xl" />
+            </div>
+            <div class="mcp-setup-status-text">
+              <h3>Authorize MCP CLI?</h3>
+              <p>
+                This will create a 90-day personal access token and send it to
+                <code class="font-mono text-xs break-all">{{ callbackUrl }}</code>.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 pt-2">
+              <UButton
+                type="button"
+                color="primary"
+                variant="solid"
+                size="sm"
+                icon="lucide:check"
+                label="Approve & Connect"
+                @click="createAndRedirect"
+              />
+              <UButton
+                type="button"
+                color="neutral"
+                variant="outline"
+                size="sm"
+                to="/"
+                label="Cancel"
+              />
+            </div>
+          </template>
+
+          <template v-else-if="status === 'creating'">
             <div class="mcp-setup-status-icon creating">
               <UIcon name="lucide:key-round" class="text-2xl" />
             </div>

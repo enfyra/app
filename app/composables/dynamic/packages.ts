@@ -79,7 +79,7 @@ async function fetchVersionMap(): Promise<Map<string, string>> {
   request = (async () => {
     try {
       const filter = JSON.stringify({ type: { _eq: "App" }, isEnabled: { _eq: true } });
-      const res = await fetch(`/api/enfyra_package?filter=${encodeURIComponent(filter)}&fields=name,version`);
+      const res = await fetch(`/api/enfyra_package?filter=${encodeURIComponent(filter)}&fields=name,version&limit=0`);
       if (!res.ok) {
         throw new Error(`Package catalog request failed with ${res.status}`);
       }
@@ -229,7 +229,7 @@ export function detectPackages(code: string): string[] {
     if (!varName) continue;
 
     const accessPattern = new RegExp(
-      `${varName}\\[(['"])([\\w./-]+)\\1\\]|${varName}\\.([\\w-]+)`,
+      `${varName}\\[(['"])([@\\w./-]+)\\1\\]|${varName}\\.([\\w-]+)`,
       "g"
     );
     const accessMatches = [...code.matchAll(accessPattern)];

@@ -51,16 +51,34 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const tokens = await $fetch<{
+  let tokens: {
     accessToken: string;
     refreshToken: string;
     expTime: number | string;
-  }>("/auth/oauth/exchange", {
-    baseURL: apiUrl,
-    method: "POST",
-    body: { code },
-    headers: buildForwardedHeaders(event.node.req),
-  });
+  };
+  try {
+    tokens = await $fetch<{
+      accessToken: string;
+      refreshToken: string;
+      expTime: number | string;
+    }>("/auth/oauth/exchange", {
+      baseURL: apiUrl,
+      method: "POST",
+      body: { code },
+      headers: buildForwardedHeaders(event.node.req),
+    });
+  } catch (err: any) {
+    const msg =
+      err?.data?.message ||
+      err?.statusMessage ||
+      err?.message ||
+      "OAuth exchange failed";
+    return sendRedirect(
+      event,
+      buildUrlWithQuery(redirect, { error: String(msg), state }),
+      302,
+    );
+  }
 
   const accessToken = tokens.accessToken;
   const refreshToken = tokens.refreshToken;

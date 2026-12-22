@@ -52,6 +52,7 @@ const PACKAGE_LIST_FIELDS = [
   "version",
   "flags",
   "status",
+  "lastError",
   "createdAt",
 ].join(",");
 
@@ -61,13 +62,19 @@ const columns: ColumnDef<Record<string, any>>[] = [
   settingsTextColumn('version', 'Version'),
   {
     accessorKey: 'status', header: 'Status', enableSorting: false,
-    cell: ({ getValue }) => {
+    cell: ({ getValue, row }) => {
       const status = String(getValue() || 'installed');
-      return h(UBadge, { label: status, color: status === 'installed' ? 'success' : status === 'failed' ? 'error' : 'warning', variant: 'soft' });
+      const lastError = row.original?.lastError ? String(row.original.lastError) : undefined;
+      return h(UBadge, {
+        label: status,
+        title: status === 'failed' && lastError ? lastError : undefined,
+        color: status === 'installed' ? 'success' : status === 'failed' ? 'error' : 'warning',
+        variant: 'soft',
+      });
     },
   },
   settingsTextColumn('flags', 'Flags'),
-  { id: 'usage', header: 'Usage', enableSorting: false, accessorFn: pkg => pkg.status === 'installed' ? `$ctx.$pkgs.${String(pkg.name).replace(/[@\/\-]/g, '')}` : '_', cell: ({ getValue }) => h('span', { class: 'block truncate font-mono', title: String(getValue()) }, String(getValue())), meta: { style: { th: { width: '240px' }, td: { width: '240px' } } } },
+  { id: 'usage', header: 'Usage', enableSorting: false, accessorFn: pkg => pkg.status === 'installed' ? `$ctx.$pkgs[${JSON.stringify(String(pkg.name))}]` : '_', cell: ({ getValue }) => h('span', { class: 'block truncate font-mono', title: String(getValue()) }, String(getValue())), meta: { style: { th: { width: '240px' }, td: { width: '240px' } } } },
   settingsDateColumn('createdAt', 'Installed'),
 ];
 
@@ -187,19 +194,24 @@ const systemEvents = [
   '$system:package:failed',
 ];
 
+const eventHandlers = new Map<string, (data: any) => void>();
+
 onMounted(() => {
   if ($adminSocket) {
     for (const event of systemEvents) {
-      $adminSocket.on(event, (data: any) => handleSystemEvent(event, data));
+      const listener = (data: any) => handleSystemEvent(event, data);
+      eventHandlers.set(event, listener);
+      $adminSocket.on(event, listener);
     }
   }
 });
 
 onUnmounted(() => {
   if ($adminSocket) {
-    for (const event of systemEvents) {
-      $adminSocket.off(event);
+    for (const [event, listener] of eventHandlers.entries()) {
+      $adminSocket.off(event, listener);
     }
   }
+  eventHandlers.clear();
 });
 </script>

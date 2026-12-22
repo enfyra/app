@@ -208,7 +208,7 @@ function discardChanges() {
 }
 
 function handleUuidType(column: any): any {
-  if (column.type === "uuid") {
+  if (column.type === "uuid" && column.isPrimary === true) {
     column.isGenerated = true;
     delete column.defaultValue;
   }
@@ -372,18 +372,25 @@ async function removeColumn(index: number) {
   columns.value.splice(index, 1);
 }
 
-function getUuidTypeMap() {
+function getUuidTypeMap(isPrimary: boolean) {
+  if (isPrimary) {
+    return {
+      defaultValue: {
+        type: "text",
+        disabled: true,
+        placeholder: "Auto-generated UUID",
+      },
+      isGenerated: {
+        type: "boolean",
+        disabled: true,
+        default: true,
+      },
+      options: {
+        excluded: true,
+      },
+    };
+  }
   return {
-    defaultValue: {
-      type: "text",
-      disabled: true,
-      placeholder: "Auto-generated UUID",
-    },
-    isGenerated: {
-      type: "boolean",
-      disabled: true,
-      default: true,
-    },
     options: {
       excluded: true,
     },
@@ -414,10 +421,14 @@ function getDefaultValueType(columnType: string) {
       return "boolean";
 
     case "int":
-    case "long":
     case "float":
     case "double":
       return "number";
+
+    case "long":
+    case "bigint":
+    case "decimal":
+      return "text";
 
     case "date":
       return "date";
@@ -483,10 +494,19 @@ const typeMap = computed(() => {
     },
     defaultValue: getDefaultValueType(currentType),
     
-    ...(currentType === "uuid" && getUuidTypeMap()),
+    ...(currentType === "uuid" && getUuidTypeMap(editingPrimaryColumn)),
     
     ...(["array-select", "enum"].includes(currentType) &&
       getArrayEnumTypeMap(currentType, currentColumn.value?.options)),
+
+    ...(currentType === "decimal" && {
+      options: {
+        type: "code",
+        componentProps: {
+          language: "json",
+        },
+      },
+    }),
 
     ...(["text", "longtext"].includes(currentType) && {
       defaultValue: {
@@ -503,7 +523,7 @@ const typeMap = computed(() => {
       },
     }),
 
-    ...(!["array-select", "enum"].includes(currentType) &&
+    ...(!["array-select", "enum", "decimal"].includes(currentType) &&
       currentType !== "uuid" && {
         options: {
           excluded: true,
@@ -536,7 +556,9 @@ function handleTypeChange(newType: string, oldType: string) {
   if (newType === "uuid" && oldType !== "uuid") {
     handleUuidType(currentColumn.value);
   } else if (oldType === "uuid" && newType !== "uuid") {
-    currentColumn.value.isGenerated = false;
+    if (!currentColumn.value.isPrimary) {
+      currentColumn.value.isGenerated = false;
+    }
     const defaultValueType = getDefaultValueType(newType);
     if (defaultValueType) {
       currentColumn.value.defaultValue = null;
