@@ -3,11 +3,17 @@ import type { FileManagerStorageOption, FileManagerUploadOptions } from '~/types
 export function useFileManagerUpload(options: FileManagerUploadOptions) {
   const showUploadModal = ref(false);
   const selectedStorage = ref<FileManagerStorageOption>();
+  const isPublic = ref(false);
+  const description = ref('');
   const fileUploadProgressByIndex = ref<Record<number, number | null>>({});
   const uploadFileSizes = ref<number[]>([]);
   const notify = useNotify();
   const { getId } = useDatabase();
-  const { storageConfigs, storageConfigsFetched, storageConfigsPending, storageConfigsError, fetchStorageConfigs } = useGlobalState();
+  const { settings, storageConfigs, storageConfigsFetched, storageConfigsPending, storageConfigsError, fetchStorageConfigs } = useGlobalState();
+  const maxUploadSize = computed(() => {
+    const configured = Number(settings.value?.maxUploadFileSize);
+    return Number.isFinite(configured) && configured > 0 ? configured : 50 * 1024 * 1024;
+  });
   const { trackedUploadProgressById, beginTrackedUploadProgress, getUploadProgressHeaders, resetUploadProgress } = useFileUploadProgress();
   const { executeWithResult: uploadFilesApi, pending: uploadPending } = useApi(() => 'enfyra_file', {
     method: 'post',
@@ -32,6 +38,8 @@ export function useFileManagerUpload(options: FileManagerUploadOptions) {
 
   watch(showUploadModal, async open => {
     if (!open) {
+      isPublic.value = false;
+      description.value = '';
       fileUploadProgressByIndex.value = {};
       uploadFileSizes.value = [];
       resetUploadProgress();
@@ -50,9 +58,12 @@ export function useFileManagerUpload(options: FileManagerUploadOptions) {
     const folderId = options.folderId?.();
     uploadFileSizes.value = fileArray.map(file => file.size);
     fileUploadProgressByIndex.value = Object.fromEntries(fileArray.map((_, index) => [index, 0]));
+    const trimmedDescription = description.value.trim();
     const formDataArray = fileArray.map(file => {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('isPublic', String(isPublic.value));
+      if (trimmedDescription) formData.append('description', trimmedDescription);
       if (folderId) formData.append('folder', folderId);
       if (selectedStorage.value) formData.append('storageConfig', selectedStorage.value.value);
       return formData;
@@ -75,6 +86,8 @@ export function useFileManagerUpload(options: FileManagerUploadOptions) {
       await options.onUploaded();
       showUploadModal.value = false;
       selectedStorage.value = undefined;
+      isPublic.value = false;
+      description.value = '';
       fileUploadProgressByIndex.value = {};
       uploadFileSizes.value = [];
       resetUploadProgress();
@@ -84,5 +97,5 @@ export function useFileManagerUpload(options: FileManagerUploadOptions) {
     }
   }
 
-  return { showUploadModal, selectedStorage, storageOptions, storageConfigsPending, storageConfigsError, fetchStorageConfigs, aggregateUploadProgress, fileUploadProgressByIndex, uploadPending, handleFileUpload };
+  return { showUploadModal, selectedStorage, isPublic, description, maxUploadSize, storageOptions, storageConfigsPending, storageConfigsError, fetchStorageConfigs, aggregateUploadProgress, fileUploadProgressByIndex, uploadPending, handleFileUpload };
 }

@@ -56,7 +56,8 @@ export function useFilterQuery() {
     };
 
     if (operator === "_is_null") {
-      return buildNestedObject(field, { [operator]: true });
+      const boolValue = value === false || value === "false" ? false : true;
+      return buildNestedObject(field, { [operator]: boolValue });
     }
 
     if (!value && value !== 0 && value !== false) return null;
@@ -136,7 +137,9 @@ export function useFilterQuery() {
             case "_ends_with":
               return `${fieldLabel} ends with "${condition.value}"`;
             case "_is_null":
-              return `${fieldLabel} is null`;
+              return condition.value === false || condition.value === "false"
+                ? `${fieldLabel} is not null`
+                : `${fieldLabel} is null`;
             case "_in":
               return `${fieldLabel} in [${
                 Array.isArray(condition.value)

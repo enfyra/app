@@ -18,7 +18,7 @@ describe('DataTable column visibility menu', () => {
 
   it('does not lock page scroll or add body scrollbar compensation', () => {
     const source = readFileSync(join(appDir, 'components/data-table/DataTable.vue'), 'utf8')
-    const menu = source.match(/<UDropdownMenu\b[^>]*visibilityItems.length[^>]*>/)?.[0]
+    const menu = source.match(/<UDropdownMenu\b[^>]*hasHideableColumns[^>]*>/)?.[0]
 
     expect(menu).toBeDefined()
     const app = readFileSync(join(appDir, 'app.vue'), 'utf8')

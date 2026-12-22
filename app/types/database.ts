@@ -4,7 +4,9 @@ import type { ColumnTableCellMetadata } from './table-cell-formatter';
 export const columnTypes = [
   { label: "UUID", value: "uuid", icon: "ph:key" },
   { label: "Integer", value: "int", icon: "tabler:123" },
+  { label: "BigInt", value: "bigint", icon: "tabler:123" },
   { label: "Float", value: "float", icon: "mdi:decimal" },
+  { label: "Decimal", value: "decimal", icon: "mdi:decimal" },
   { label: "Varchar", value: "varchar", icon: "mdi:format-text" },
   { label: "Boolean", value: "boolean", icon: "mdi:toggle-switch" },
   { label: "Date", value: "date", icon: "mdi:calendar" },
@@ -64,6 +66,7 @@ export type ColumnType =
   | 'long'
   | 'float'
   | 'double'
+  | 'decimal'
   | 'bigint'
   | 'boolean'
   | 'bool'

@@ -134,6 +134,8 @@ registerHeaderActions([
     size: "md",
     order: 2,
     onClick: deleteConfig,
+    show: computed(() => !configData.value?.data?.[0]?.isSystem),
+    disabled: computed(() => Boolean(configData.value?.data?.[0]?.isSystem)),
     loading: computed(() => deleteLoading.value),
     permission: {
       and: [

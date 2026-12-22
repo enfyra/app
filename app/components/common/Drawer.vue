@@ -102,7 +102,7 @@ function actionButtonProps(action: DialogFooterAction) {
     v-if="hasContent"
     v-model:open="isOpen"
     :handle="props.handle"
-    :handle-only="props.handleOnly"
+    :handle-only="true"
     :direction="props.direction"
     v-bind="props.title === undefined ? {} : { title: props.title }"
     :inset="true"

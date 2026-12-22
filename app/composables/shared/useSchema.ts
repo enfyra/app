@@ -291,7 +291,11 @@ export function useSchema(tableName?: string | Ref<string>) {
         case "array": result[key] = []; break;
         case "int":
         case "float":
+        case "double":
         case "number": result[key] = 0; break;
+        case "long":
+        case "bigint":
+        case "decimal": result[key] = "0"; break;
         default: result[key] = "";
       }
     });

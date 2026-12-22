@@ -100,15 +100,25 @@ export function requireValidCookieBridgePrefix(value: unknown) {
     });
   }
 
-  const segment = value.trim().replace(/^\/+/, "").split(/[/?#]/)[0];
-  if (!segment || segment === ".." || segment.includes("..")) {
+  const beforeQuery = value.trim().split(/[?#]/)[0] || "";
+  const segments = beforeQuery
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (
+    segments.length === 0 ||
+    segments.length > 8 ||
+    segments.some(
+      (s) => s === "." || s === ".." || s.includes("..") || !/^[A-Za-z0-9._-]+$/.test(s),
+    )
+  ) {
     throw createError({
       statusCode: 400,
       statusMessage: "Cookie bridge prefix is invalid",
     });
   }
 
-  return `/${segment}`;
+  return `/${segments.join("/")}`;
 }
 
 export function getNuxtAppOrigin(event: H3Event) {

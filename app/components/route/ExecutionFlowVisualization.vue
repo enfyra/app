@@ -404,9 +404,9 @@ function getHandlerNodeData(group: MethodGroup) {
   const handler = group.handler;
   return {
     ...handler,
-    label: handler?.name || `${group.method} handler`,
+    label: `${group.method} handler`,
     isDefault: handler?._isDefault === true || handler?.isDefault === true,
-    enabled: handler?.isEnabled !== false,
+    enabled: true,
   };
 }
 

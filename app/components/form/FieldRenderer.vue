@@ -695,8 +695,10 @@ function getComponentConfigByKey(key: string) {
 
     case "int":
     case "long":
+    case "bigint":
     case "float":
     case "double":
+    case "decimal":
       if (column?.isPrimary && column?.isGenerated) {
         return {
           component: UInput,
@@ -713,8 +715,12 @@ function getComponentConfigByKey(key: string) {
         component: UInput,
         componentProps: {
           ...componentPropsBase,
-          type: finalType === 'long' ? 'text' : 'number',
-          ...(finalType === 'long' && { inputmode: 'numeric' }),
+          type: ['long', 'bigint', 'decimal'].includes(finalType) ? 'text' : 'number',
+          ...(finalType === 'decimal'
+            ? { inputmode: 'decimal' }
+            : ['long', 'bigint'].includes(finalType)
+              ? { inputmode: 'numeric' }
+              : {}),
           modelValue: ensureString(props.formData[key]),
           "onUpdate:modelValue": (val: string) => {
             updateFormData(key, val);

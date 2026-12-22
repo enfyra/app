@@ -1,11 +1,9 @@
 import { buildForwardedHeaders } from "~/utils/enfyra/server/forwardedHeaders";
-import { defineEventHandler, getHeader, getCookie, deleteCookie } from "h3";
+import { clearAuthCookies } from "~/utils/enfyra/server/authCookies";
+import { clearRefreshCache } from "~/utils/enfyra/server/refreshToken";
+import { defineEventHandler, getHeader, getCookie } from "h3";
 import { $fetch } from "ofetch";
-import {
-  ACCESS_TOKEN_KEY,
-  REFRESH_TOKEN_KEY,
-  EXP_TIME_KEY,
-} from "~/constants/enfyra";
+import { REFRESH_TOKEN_KEY } from "~/constants/enfyra";
 import { normalizeUrl } from "~/utils/api/url";
 
 export default defineEventHandler(async (event) => {
@@ -13,8 +11,6 @@ export default defineEventHandler(async (event) => {
   const apiUrl = config.public.apiUrl;
 
   const refreshToken = getCookie(event, REFRESH_TOKEN_KEY);
-
-  const deleteOptions = { path: "/" };
 
   try {
     const result = await $fetch(normalizeUrl(apiUrl, "/auth/logout"), {
@@ -29,15 +25,13 @@ export default defineEventHandler(async (event) => {
       },
     });
 
-    deleteCookie(event, ACCESS_TOKEN_KEY, deleteOptions);
-    deleteCookie(event, REFRESH_TOKEN_KEY, deleteOptions);
-    deleteCookie(event, EXP_TIME_KEY, deleteOptions);
+    clearRefreshCache(refreshToken);
+    clearAuthCookies(event);
 
     return result;
   } catch (err: any) {
-    deleteCookie(event, ACCESS_TOKEN_KEY, deleteOptions);
-    deleteCookie(event, REFRESH_TOKEN_KEY, deleteOptions);
-    deleteCookie(event, EXP_TIME_KEY, deleteOptions);
+    clearRefreshCache(refreshToken);
+    clearAuthCookies(event);
 
     return { success: false, message: "Logout completed locally" };
   }

@@ -20,6 +20,28 @@ export function parseColumnOptions(options: unknown): string[] {
 }
 
 export function normalizeColumnOptions<T extends ColumnOptionsState>(column: T): T {
+  if (column.type === "decimal") {
+    if (column.options && typeof column.options === "object" && !Array.isArray(column.options)) {
+      const raw = column.options as Record<string, unknown>;
+      const next: Record<string, number> = {};
+      if (raw.precision !== undefined && raw.precision !== null && raw.precision !== "") {
+        const p = Number(raw.precision);
+        if (Number.isInteger(p) && p > 0) next.precision = p;
+      }
+      if (raw.scale !== undefined && raw.scale !== null && raw.scale !== "") {
+        const s = Number(raw.scale);
+        if (Number.isInteger(s) && s >= 0) next.scale = s;
+      }
+      if (Object.keys(next).length > 0) {
+        column.options = next;
+      } else {
+        delete column.options;
+      }
+    } else {
+      delete column.options;
+    }
+    return column;
+  }
   if (column.type !== "enum" && column.type !== "array-select") {
     delete column.options;
     return column;

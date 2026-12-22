@@ -233,7 +233,7 @@ const FLOW_STEP_EDITOR_FIELDS = [
 ].join(",");
 
 const flowFieldMap = computed(() => ({
-  name: { description: `@DISPATCH.trigger('${editForm.value.name || 'name'}')` },
+  name: { description: `@TRIGGER('${editForm.value.name || 'name'}', payload)` },
 }));
 
 const conditionSteps = computed(() => steps.value.filter((s: any) => s.type === 'condition'));

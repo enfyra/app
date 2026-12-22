@@ -50,6 +50,7 @@ const STORAGE_CONFIG_LIST_FIELDS = [
   "type",
   "driver",
   "isEnabled",
+  "isSystem",
 ].join(",");
 
 
@@ -126,7 +127,7 @@ function getRowActions(config: Record<string, any>): DataTableRowAction[] {
   if (checkPermissionCondition({ or: [{ route: '/enfyra_storage_config', methods: ['PATCH'] }] })) {
     actions.push({ label: config.isEnabled ? 'Disable' : 'Enable', icon: 'lucide:power', disabled: isConfigLoading(config), onSelect: () => toggleConfigStatus(config) });
   }
-  if (checkPermissionCondition({ or: [{ route: '/enfyra_storage_config', methods: ['DELETE'] }] })) {
+  if (!config.isSystem && checkPermissionCondition({ or: [{ route: '/enfyra_storage_config', methods: ['DELETE'] }] })) {
     actions.push({ label: 'Delete', icon: 'lucide:trash-2', color: 'error', disabled: isConfigLoading(config), onSelect: () => deleteConfig(config) });
   }
   return actions;
@@ -183,6 +184,7 @@ const bulkDelete = useSettingsBulkDelete({
 });
 
 const deleteConfig = async (config: any) => {
+  if (config?.isSystem) return;
   const isConfirmed = await confirm({
     title: "Delete Storage Configuration",
     content: `Are you sure you want to delete "${config.name}"? This action cannot be undone.`,

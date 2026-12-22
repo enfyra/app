@@ -50,8 +50,8 @@
           {{ methodWarning }}
         </div>
 
-        <UFormField v-if="['PATCH', 'DELETE'].includes(method)" label="Record ID" required class="w-full">
-          <UInput v-model="recordId" placeholder="1" class="w-full font-mono text-xs" />
+        <UFormField v-if="['PATCH', 'DELETE'].includes(method)" label="Record ID" :required="Boolean(mainTableName)" class="w-full">
+          <UInput v-model="recordId" :placeholder="mainTableName ? '1' : 'Optional path ID'" class="w-full font-mono text-xs" />
         </UFormField>
 
         <div v-if="['POST', 'PUT', 'PATCH'].includes(method)">
@@ -213,7 +213,7 @@ const methodWarning = computed(() => {
 const canSend = computed(() => {
   if (!isMethodAvailable(method.value)) return false;
   if (!props.mainTableName && !hasCustomHandler.value) return false;
-  if (['PATCH', 'DELETE'].includes(method.value) && !recordId.value) return false;
+  if (['PATCH', 'DELETE'].includes(method.value) && props.mainTableName && !recordId.value) return false;
   return true;
 });
 
@@ -251,9 +251,9 @@ function handleToggleAll(prefix: string) {
   }
 }
 
-const fullUrl = computed(() => {
+const requestUrl = computed(() => {
   let url = `/api${props.routePath}`;
-  if (recordId.value && ['PATCH', 'DELETE'].includes(method.value)) url += `/${recordId.value}`;
+  if (recordId.value && ['PATCH', 'DELETE'].includes(method.value)) url += `/${encodeURIComponent(recordId.value)}`;
   if (method.value !== 'DELETE') {
     const params = new URLSearchParams();
     for (const p of queryParams.value) {
@@ -264,10 +264,18 @@ const fullUrl = computed(() => {
       if (filterQ && Object.keys(filterQ).length > 0) params.set('filter', JSON.stringify(filterQ));
     }
     if (method.value === 'GET' && selectedFields.value.length > 0) params.set('fields', selectedFields.value.join(','));
-    const qs = decodeURIComponent(params.toString());
+    const qs = params.toString();
     if (qs) url += `?${qs}`;
   }
   return url;
+});
+
+const fullUrl = computed(() => {
+  try {
+    return decodeURIComponent(requestUrl.value);
+  } catch {
+    return requestUrl.value;
+  }
 });
 
 const statusColor = computed(() => {
@@ -315,7 +323,7 @@ async function sendRequest() {
   const start = Date.now();
 
   try {
-    const url = fullUrl.value;
+    const url = requestUrl.value;
     const opts: RequestInit = { method: method.value, headers: { 'Content-Type': 'application/json' }, signal: controller.signal };
 
     if (['POST', 'PUT', 'PATCH'].includes(method.value) && body.value?.trim()) {

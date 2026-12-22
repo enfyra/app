@@ -20,7 +20,7 @@ describe('loading state layout', () => {
 
     expect(dataTable).toContain(':data="props.data"')
     expect(dataTable).toContain(':loading="props.loading"')
-    expect(dataTable).toContain('v-if="!props.loading" variant="naked"')
+    expect(dataTable).toMatch(/v-if="!props\.loading"\s+variant="naked"/)
     expect(dataTable).toContain('const skeletonActive = computed(() => props.loading && !props.data.length')
     expect(dataTable).toContain('v-if="skeletonActive"')
   })

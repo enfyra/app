@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { FormApiListResponse, FormCollectionRecord } from '~/types/form-api';
+import { getRedundantIndexes } from '~/utils/schema/constraints';
 const { register: registerHeaderActions } = useHeaderActionRegistry();
 
 const {
@@ -111,6 +112,17 @@ function validateAll() {
     errors.value["name"] = "Use letters (a-z, A-Z), numbers and underscore. Must start with a letter.";
   } else if (name === "table") {
     errors.value["name"] = "Table name cannot be `table`";
+  } else if (tableCatalog.value.some((item) => item.name === name)) {
+    errors.value["name"] = "Table name already exists";
+    nameError.value = "Table name already exists";
+    notify.error("Validation Error", `Table "${name}" already exists`);
+  }
+
+  const redundantIndexes = getRedundantIndexes(table);
+  if (redundantIndexes.length > 0) {
+    const redundantMsg = `Redundant index(es) already covered by unique constraint: ${redundantIndexes.map((g) => g.join(", ")).join("; ")}`;
+    errors.value["indexes"] = redundantMsg;
+    notify.error("Validation Error", redundantMsg);
   }
 
   const { isMongoDB } = useDatabase();
